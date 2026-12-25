@@ -10,26 +10,45 @@ export type DomainCategory =
   | 'Security & Cryptography'
   | 'Real-Time & Streaming'
   | 'Systems & OS / eBPF'
-  | 'Full-Stack Architecture';
+  | 'Full-Stack Architecture'
+  | '2D & Indie Games'
+  | 'Multiplayer & Board Games'
+  | 'Everyday Productivity & Utilities'
+  | 'Personal Finance & Budgeting'
+  | 'Health, Fitness & Habit Apps'
+  | 'Creative, Audio & Media Tools'
+  | 'Education & Study Helpers'
+  | 'Home Automation & IoT';
+
+export type DomainGroupId = 'systems' | 'games_everyday';
 
 export type ProgrammingLanguage =
   | 'Rust'
   | 'Go'
   | 'Python'
   | 'TypeScript'
+  | 'JavaScript'
   | 'C++'
+  | 'C#'
+  | 'Java'
+  | 'C'
   | 'Zig'
   | 'Elixir'
   | 'Kotlin'
   | 'Swift'
   | 'Haskell'
+  | 'Ruby'
+  | 'PHP'
+  | 'Dart'
+  | 'Lua'
+  | 'GDScript'
   | 'Any Language';
 
 export type ProjectGoal = 'Learning' | 'Portfolio' | 'Interview Prep' | 'Real-World Tool';
 
 export type DomainChoice = DomainCategory | 'Any Domain';
 
-export type IdeaCount = 3 | 5 | 8;
+export type IdeaCount = number;
 
 export interface IdeaSketch {
   id: string;

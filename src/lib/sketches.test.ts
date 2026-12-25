@@ -64,26 +64,49 @@ describe('normalizeGenerateIdeasRequest', () => {
   });
 
   it.each([
-    [1, 3],
+    [-5, 1],
+    [0, 1],
+    [1, 1],
     [3, 3],
-    [4, 3],
+    [4, 4],
     [5, 5],
-    [6, 5],
-    [7, 8],
-    [100, 8],
-    ['8', 8],
+    [6.7, 7],
+    [12, 12],
+    [20, 20],
+    [100, 20],
+    ['15', 15],
     ['abc', 5],
     [undefined, 5],
     [null, 5],
     ['', 5],
-  ])('snaps count %s to %s', (count, expected) => {
+  ])('clamps count %s to %s', (count, expected) => {
     expect(normalizeGenerateIdeasRequest({ count }).count).toBe(expected);
   });
 
-  it('cleans avoidTitles: trims, drops non-strings and blanks, truncates to 120, caps at 10', () => {
-    const titles = [' Padded ', 42, '', '   ', 'x'.repeat(200), ...Array.from({ length: 12 }, (_, i) => `T${i}`)];
+  it('supports newly added languages and games/everyday app domains', () => {
+    const result = normalizeGenerateIdeasRequest({
+      language: 'gdscript',
+      domain: '2d & indie games',
+      count: 12,
+    });
+    expect(result.language).toBe('GDScript');
+    expect(result.domain).toBe('2D & Indie Games');
+    expect(result.count).toBe(12);
+
+    const everyday = normalizeGenerateIdeasRequest({
+      language: 'c#',
+      domain: 'everyday productivity & utilities',
+      count: 1,
+    });
+    expect(everyday.language).toBe('C#');
+    expect(everyday.domain).toBe('Everyday Productivity & Utilities');
+    expect(everyday.count).toBe(1);
+  });
+
+  it('cleans avoidTitles: trims, drops non-strings and blanks, truncates to 120, caps at 20', () => {
+    const titles = [' Padded ', 42, '', '   ', 'x'.repeat(200), ...Array.from({ length: 24 }, (_, i) => `T${i}`)];
     const result = normalizeGenerateIdeasRequest({ avoidTitles: titles });
-    expect(result.avoidTitles).toHaveLength(10);
+    expect(result.avoidTitles).toHaveLength(20);
     expect(result.avoidTitles[0]).toBe('Padded');
     expect(result.avoidTitles[1]).toHaveLength(120);
     expect(result.avoidTitles[2]).toBe('T0');
@@ -264,6 +287,24 @@ describe('buildDemoExpandedIdea', () => {
     const idea = buildDemoExpandedIdea({ language: 'Rust', complexity: 'Advanced', domain: 'Distributed Systems' });
     expect(idea.title).toBe('Rust Distributed Systems Core Engine');
   });
+
+  it('tailors demo expanded specs for game and everyday app domains', () => {
+    const gameIdea = buildDemoExpandedIdea({
+      language: 'GDScript',
+      complexity: 'Intermediate',
+      domain: '2D & Indie Games',
+    });
+    expect(gameIdea.title).toBe('GDScript 2D & Indie Games Studio Build');
+    expect(gameIdea.tags).toContain('Game Dev');
+
+    const everydayIdea = buildDemoExpandedIdea({
+      language: 'Dart',
+      complexity: 'Beginner',
+      domain: 'Personal Finance & Budgeting',
+    });
+    expect(everydayIdea.title).toBe('Dart Personal Finance & Budgeting Companion');
+    expect(everydayIdea.tags).toContain('Everyday Tool');
+  });
 });
 
 describe('prompt builders (static system prompts, delimited user content)', () => {
@@ -421,9 +462,24 @@ describe('buildDemoSketches', () => {
 
   it('still returns count sketches when every title is avoided', () => {
     const result = buildDemoSketches(
-      { ...baseReq, count: 8, avoidTitles: DEMO_SKETCH_POOL.map((seed) => seed.title) },
+      { ...baseReq, count: 20, avoidTitles: DEMO_SKETCH_POOL.map((seed) => seed.title) },
       seededRng(6)
     );
-    expect(result).toHaveLength(8);
+    expect(result).toHaveLength(20);
+    expect(new Set(result.map((s) => s.title)).size).toBe(20);
+  });
+
+  it('prefers games and everyday app domains when requested', () => {
+    const games = buildDemoSketches({ ...baseReq, domain: '2D & Indie Games', count: 3 }, seededRng(7));
+    expect(games).toHaveLength(3);
+    expect(games.every((s) => s.domain === '2D & Indie Games')).toBe(true);
+
+    const finance = buildDemoSketches(
+      { ...baseReq, domain: 'Personal Finance & Budgeting', language: 'Dart', count: 1 },
+      seededRng(8)
+    );
+    expect(finance).toHaveLength(1);
+    expect(finance[0].domain).toBe('Personal Finance & Budgeting');
+    expect(finance[0].language).toBe('Dart');
   });
 });

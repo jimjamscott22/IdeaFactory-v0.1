@@ -227,14 +227,15 @@ app.post('/api/generate-ideas', async (req: Request, res: Response) => {
       required: ['ideas'],
     };
 
-    const MAX_SKETCH_ATTEMPTS = 3;
+    const MAX_PER_CALL = 10;
+    const maxAttempts = ideasReq.count > MAX_PER_CALL ? 5 : 3;
     let sketches: ReturnType<typeof parseSketches> = [];
     let avoidTitles = [...ideasReq.avoidTitles];
     let responseModel = ideasReq.model ?? DEFAULT_SKETCH_MODEL;
 
-    for (let attempt = 0; attempt < MAX_SKETCH_ATTEMPTS && sketches.length < ideasReq.count; attempt++) {
+    for (let attempt = 0; attempt < maxAttempts && sketches.length < ideasReq.count; attempt++) {
       const angle = SKETCH_ANGLES[Math.floor(Math.random() * SKETCH_ANGLES.length)];
-      const stillNeeded = ideasReq.count - sketches.length;
+      const stillNeeded = Math.min(ideasReq.count - sketches.length, MAX_PER_CALL);
       const { system, userPrompt } = buildGenerateIdeasPrompts({
         req: ideasReq,
         stillNeeded,
@@ -265,7 +266,7 @@ app.post('/api/generate-ideas', async (req: Request, res: Response) => {
         parsed = {};
       }
 
-      const batch = parseSketches(parsed, { ...ideasReq, avoidTitles }, Date.now() + attempt);
+      const batch = parseSketches(parsed, { ...ideasReq, count: stillNeeded, avoidTitles }, Date.now() + attempt);
       sketches = mergeSketches(sketches, batch, ideasReq.count);
       avoidTitles = [...ideasReq.avoidTitles, ...sketches.map((sketch) => sketch.title)];
     }

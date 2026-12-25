@@ -24,11 +24,9 @@ import {
 import type { User } from 'firebase/auth';
 import {
   IdeaItem,
-  ProgrammingLanguage,
-  ComplexityLevel,
-  DomainCategory,
   CatalogImportResult,
 } from '../types/idea';
+import { COMPLEXITY_OPTIONS, CONCRETE_LANGUAGES, DOMAIN_GROUPS } from '../lib/sketches';
 import { formatIdeaAsMarkdown, downloadFile } from '../utils/export';
 import { DraftBadge } from './DraftBadge';
 import { ImportCatalogModal } from './ImportCatalogModal';
@@ -88,6 +86,7 @@ export const RepositoryView: React.FC<RepositoryViewProps> = ({
       !searchQuery ||
       item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       item.tagline.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.domain.toLowerCase().includes(searchQuery.toLowerCase()) ||
       item.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase())) ||
       item.language.toLowerCase().includes(searchQuery.toLowerCase());
 
@@ -99,8 +98,22 @@ export const RepositoryView: React.FC<RepositoryViewProps> = ({
     return matchesSearch && matchesLang && matchesComp && matchesDomain && matchesBookmarked;
   });
 
-  const languages = ['All', 'Rust', 'Go', 'Python', 'TypeScript', 'C++', 'Zig', 'Elixir'];
-  const complexities = ['All', 'Beginner', 'Intermediate', 'Advanced', 'Staff / Distributed'];
+  const hasActiveFilters =
+    searchQuery.trim() !== '' ||
+    selectedLanguage !== 'All' ||
+    selectedDomain !== 'All' ||
+    selectedComplexity !== 'All' ||
+    onlyBookmarked;
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setSelectedLanguage('All');
+    setSelectedDomain('All');
+    setSelectedComplexity('All');
+    setOnlyBookmarked(false);
+  };
+
+  const complexities = ['All', ...COMPLEXITY_OPTIONS];
 
   const handleExportAll = () => {
     const jsonStr = JSON.stringify(filteredIdeas, null, 2);
@@ -235,42 +248,76 @@ export const RepositoryView: React.FC<RepositoryViewProps> = ({
         </div>
 
         {/* Filter Segment Bars */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80 text-xs">
-          <span className="text-slate-400 text-xs">Language:</span>
-          <div className="flex flex-wrap gap-1">
-            {languages.map((lang) => (
-              <button
-                key={lang}
-                onClick={() => setSelectedLanguage(lang)}
-                className={`px-2.5 py-1 rounded-md text-xs transition-colors ${
-                  selectedLanguage === lang
-                    ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/40 font-semibold'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-                }`}
-              >
-                {lang}
-              </button>
-            ))}
+        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-800/80 text-xs">
+          <label className="flex items-center gap-1.5 text-slate-400">
+            <span>Language:</span>
+            <select
+              value={selectedLanguage}
+              onChange={(e) => setSelectedLanguage(e.target.value)}
+              aria-label="Filter by programming language"
+              className="bg-slate-950 border border-slate-800 rounded-md px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+            >
+              <option value="All">All Languages</option>
+              {CONCRETE_LANGUAGES.map((lang) => (
+                <option key={lang} value={lang}>
+                  {lang}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex items-center gap-1.5 text-slate-400">
+            <span>Domain:</span>
+            <select
+              value={selectedDomain}
+              onChange={(e) => setSelectedDomain(e.target.value)}
+              aria-label="Filter by domain"
+              className="bg-slate-950 border border-slate-800 rounded-md px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+            >
+              <option value="All">All Domains</option>
+              {DOMAIN_GROUPS.map((group) => (
+                <optgroup key={group.id} label={group.label}>
+                  {group.domains.map((domain) => (
+                    <option key={domain} value={domain}>
+                      {domain}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+
+          <div className="w-px h-4 bg-slate-800 hidden sm:block" />
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-slate-400 text-xs">Complexity:</span>
+            <div className="flex flex-wrap gap-1">
+              {complexities.map((comp) => (
+                <button
+                  key={comp}
+                  type="button"
+                  onClick={() => setSelectedComplexity(comp)}
+                  className={`px-2.5 py-1 rounded-md text-xs whitespace-nowrap transition-colors ${
+                    selectedComplexity === comp
+                      ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/40 font-semibold'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                  }`}
+                >
+                  {comp}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="w-px h-4 bg-slate-800 mx-1 hidden sm:block" />
-
-          <span className="text-slate-400 text-xs">Complexity:</span>
-          <div className="flex flex-wrap gap-1">
-            {complexities.map((comp) => (
-              <button
-                key={comp}
-                onClick={() => setSelectedComplexity(comp)}
-                className={`px-2.5 py-1 rounded-md text-xs transition-colors ${
-                  selectedComplexity === comp
-                    ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/40 font-semibold'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-                }`}
-              >
-                {comp}
-              </button>
-            ))}
-          </div>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="ml-auto text-xs text-slate-400 hover:text-slate-200 underline transition-colors"
+            >
+              Reset filters
+            </button>
+          )}
         </div>
       </div>
 
@@ -463,9 +510,18 @@ export const RepositoryView: React.FC<RepositoryViewProps> = ({
       )}
 
       {filteredIdeas.length === 0 && (
-        <div className="p-12 text-center text-slate-500 border border-dashed border-slate-800 rounded-2xl">
-          <p className="text-sm">No project ideas matched the current filter criteria.</p>
-          <p className="text-xs text-slate-600 mt-1">Try clearing your search query or adjusting the language filter.</p>
+        <div className="p-12 text-center text-slate-500 border border-dashed border-slate-800 rounded-2xl space-y-2">
+          <p className="text-sm text-slate-300">No project ideas matched the current filter criteria.</p>
+          <p className="text-xs text-slate-500">Try clearing your search query or adjusting the language and domain filters.</p>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="mt-2 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition-colors"
+            >
+              Reset all filters
+            </button>
+          )}
         </div>
       )}
 

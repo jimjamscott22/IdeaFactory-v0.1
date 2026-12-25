@@ -14,7 +14,9 @@ import {
   AlertTriangle,
   Clock,
   Code2,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   RotateCcw,
   UploadCloud,
 } from 'lucide-react';
@@ -25,6 +27,14 @@ import {
   ComplexityLevel,
   DomainCategory,
 } from '../types/idea';
+import {
+  COMPLEXITY_OPTIONS,
+  CONCRETE_LANGUAGES,
+  DOMAIN_GROUPS,
+  LANGUAGE_OPTIONS,
+  PRIMARY_LANGUAGE_OPTIONS,
+  isGamesOrEverydayDomain,
+} from '../lib/sketches';
 import { formatIdeaAsMarkdown, formatIdeaAsGitHubIssue, downloadFile } from '../utils/export';
 import { SaveToDriveModal } from './SaveToDriveModal';
 
@@ -40,42 +50,7 @@ interface GeneratorViewProps {
   onAuthChange?: (user: User | null, token: string | null) => void;
 }
 
-
-const LANGUAGES: ProgrammingLanguage[] = [
-  'Rust',
-  'Go',
-  'Python',
-  'TypeScript',
-  'C++',
-  'Zig',
-  'Elixir',
-  'Kotlin',
-  'Swift',
-  'Haskell',
-  'Any Language',
-];
-
-const COMPLEXITIES: ComplexityLevel[] = [
-  'Beginner',
-  'Intermediate',
-  'Advanced',
-  'Staff / Distributed',
-];
-
-const DOMAINS: DomainCategory[] = [
-  'Distributed Systems',
-  'Database Engines',
-  'AI Agents & MCP',
-  'Networking Protocols',
-  'CLI & DevTools',
-  'Compilers & Interpreters',
-  'Security & Cryptography',
-  'Real-Time & Streaming',
-  'Systems & OS / eBPF',
-  'Full-Stack Architecture',
-];
-
-const COMMON_CONSTRAINTS = [
+const SYSTEMS_CONSTRAINTS = [
   'Zero external dependencies (pure stdlib)',
   'High throughput (<1ms p99 latency)',
   'Write-Ahead Log (WAL) crash durability',
@@ -83,6 +58,16 @@ const COMMON_CONSTRAINTS = [
   'Linux io_uring / non-blocking I/O',
   'Terminal TUI dashboard included',
   'Lock-free or message-passing concurrency',
+];
+
+const GAMES_AND_EVERYDAY_CONSTRAINTS = [
+  'Offline-first local persistence (SQLite / IndexedDB)',
+  '60fps fixed-timestep game loop & smooth controls',
+  'Keyboard-first shortcuts & accessible UI',
+  'One-click JSON / CSV import and backup',
+  'Deterministic daily seeds & replay sharing',
+  'Mobile-responsive PWA / cross-platform layout',
+  'Runs 100% locally with zero paid cloud backend',
 ];
 
 export const GeneratorView: React.FC<GeneratorViewProps> = ({
@@ -99,6 +84,7 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
   const [selectedLanguage, setSelectedLanguage] = useState<ProgrammingLanguage>('Rust');
   const [selectedComplexity, setSelectedComplexity] = useState<ComplexityLevel>('Advanced');
   const [selectedDomain, setSelectedDomain] = useState<DomainCategory>('Distributed Systems');
+  const [showAllLanguages, setShowAllLanguages] = useState(false);
   const [customPrompt, setCustomPrompt] = useState('');
   const [selectedConstraints, setSelectedConstraints] = useState<string[]>([
     'Write-Ahead Log (WAL) crash durability',
@@ -109,6 +95,25 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
   const [activeTab, setActiveTab] = useState<'overview' | 'flow' | 'challenges' | 'roadmap' | 'interview'>('overview');
   const [copiedStatus, setCopiedStatus] = useState('');
   const [showDriveModal, setShowDriveModal] = useState(false);
+
+  const isGameOrEveryday = isGamesOrEverydayDomain(selectedDomain);
+  const activeConstraintsList = isGameOrEveryday ? GAMES_AND_EVERYDAY_CONSTRAINTS : SYSTEMS_CONSTRAINTS;
+  const isSecondaryLanguageSelected = !PRIMARY_LANGUAGE_OPTIONS.includes(selectedLanguage);
+  const languagesExpanded = showAllLanguages || isSecondaryLanguageSelected;
+  const visibleLanguages = languagesExpanded ? LANGUAGE_OPTIONS : PRIMARY_LANGUAGE_OPTIONS;
+
+  const handleDomainChange = (nextDomain: DomainCategory) => {
+    const prevIsGameOrEveryday = isGamesOrEverydayDomain(selectedDomain);
+    const nextIsGameOrEveryday = isGamesOrEverydayDomain(nextDomain);
+    setSelectedDomain(nextDomain);
+    if (prevIsGameOrEveryday !== nextIsGameOrEveryday) {
+      setSelectedConstraints(
+        nextIsGameOrEveryday
+          ? ['Offline-first local persistence (SQLite / IndexedDB)']
+          : ['Write-Ahead Log (WAL) crash durability']
+      );
+    }
+  };
 
   const toggleConstraint = (item: string) => {
     setSelectedConstraints((prev) =>
@@ -129,12 +134,18 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
     const comp = presetSeed ? presetSeed.comp : selectedComplexity;
     const dom = presetSeed ? presetSeed.dom : selectedDomain;
     const pmt = presetSeed ? presetSeed.prompt : customPrompt;
+    const effectiveConstraints = presetSeed
+      ? isGamesOrEverydayDomain(dom)
+        ? ['Offline-first local persistence (SQLite / IndexedDB)']
+        : ['Write-Ahead Log (WAL) crash durability']
+      : selectedConstraints;
 
     if (presetSeed) {
       setSelectedLanguage(lang);
       setSelectedComplexity(comp);
       setSelectedDomain(dom);
       setCustomPrompt(pmt);
+      setSelectedConstraints(effectiveConstraints);
     }
 
     try {
@@ -146,7 +157,7 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
           complexity: comp,
           domain: dom,
           customPrompt: pmt,
-          constraints: selectedConstraints,
+          constraints: effectiveConstraints,
           model: selectedModel,
         }),
       });
@@ -189,7 +200,7 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
             Software Project Generator
           </h1>
           <p className="mt-1 text-sm text-slate-400 max-w-2xl">
-            Synthesize authentic, architect-grade software engineering project concepts tailored to your chosen language, system domain, and technical complexity.
+            Synthesize authentic software project specifications across systems engineering, games, and everyday apps tailored to your chosen language, domain, and complexity.
           </p>
         </div>
 
@@ -212,15 +223,28 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
           <button
             onClick={() =>
               handleGenerate({
-                lang: 'Rust',
-                comp: 'Staff / Distributed',
-                dom: 'Database Engines',
-                prompt: 'LSM-Tree storage engine with Bloom filters and WAL compaction',
+                lang: 'GDScript',
+                comp: 'Intermediate',
+                dom: '2D & Indie Games',
+                prompt: 'Turn-based dungeon roguelike with procedural rooms, fog of war, and daily seeded runs',
               })
             }
             className="px-2.5 py-1 text-xs rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors"
           >
-            Rust LSM-Tree
+            GDScript Roguelike
+          </button>
+          <button
+            onClick={() =>
+              handleGenerate({
+                lang: 'TypeScript',
+                comp: 'Intermediate',
+                dom: 'Personal Finance & Budgeting',
+                prompt: 'Local-first envelope budget planner with bank CSV import, merchant rules, and bill radar',
+              })
+            }
+            className="px-2.5 py-1 text-xs rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors"
+          >
+            TS Budget Planner
           </button>
           <button
             onClick={() =>
@@ -234,19 +258,6 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
             className="px-2.5 py-1 text-xs rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors"
           >
             Python MCP Agent
-          </button>
-          <button
-            onClick={() =>
-              handleGenerate({
-                lang: 'Zig',
-                comp: 'Advanced',
-                dom: 'Networking Protocols',
-                prompt: 'Zero-allocation HTTP/2 and WebSocket reverse proxy with io_uring',
-              })
-            }
-            className="px-2.5 py-1 text-xs rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors"
-          >
-            Zig Edge Proxy
           </button>
         </div>
       </div>
@@ -277,22 +288,43 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
 
           {/* Language Selection */}
           <div className="space-y-2">
-            <label className="text-xs font-medium text-slate-300">
-              Primary Programming Language
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium text-slate-300">
+                Primary Programming Language
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowAllLanguages((prev) => !prev)}
+                disabled={isSecondaryLanguageSelected && languagesExpanded}
+                className="text-[11px] font-medium text-emerald-400 hover:text-emerald-300 inline-flex items-center gap-0.5 disabled:opacity-50 disabled:cursor-default transition-colors"
+                aria-expanded={languagesExpanded}
+              >
+                {languagesExpanded ? (
+                  <>
+                    <span>Show fewer</span>
+                    <ChevronUp className="w-3 h-3" />
+                  </>
+                ) : (
+                  <>
+                    <span>Show all ({CONCRETE_LANGUAGES.length})</span>
+                    <ChevronDown className="w-3 h-3" />
+                  </>
+                )}
+              </button>
+            </div>
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
-              {LANGUAGES.map((lang) => (
+              {visibleLanguages.map((lang) => (
                 <button
                   key={lang}
                   type="button"
                   onClick={() => setSelectedLanguage(lang)}
-                  className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-all text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                  className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-all text-center whitespace-nowrap truncate focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
                     selectedLanguage === lang
                       ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/50 shadow-sm'
                       : 'bg-slate-950/60 text-slate-400 border-slate-800/80 hover:text-slate-200 hover:border-slate-700'
                   }`}
                 >
-                  {lang}
+                  {lang === 'Any Language' ? 'Any' : lang}
                 </button>
               ))}
             </div>
@@ -304,7 +336,7 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
               Technical Complexity Level
             </label>
             <div className="grid grid-cols-2 gap-2">
-              {COMPLEXITIES.map((lvl) => (
+              {COMPLEXITY_OPTIONS.map((lvl) => (
                 <button
                   key={lvl}
                   type="button"
@@ -329,18 +361,23 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
 
           {/* Domain Category */}
           <div className="space-y-2">
-            <label className="text-xs font-medium text-slate-300">
-              Technical Domain
+            <label htmlFor="spec-domain-select" className="text-xs font-medium text-slate-300">
+              Domain Category
             </label>
             <select
+              id="spec-domain-select"
               value={selectedDomain}
-              onChange={(e) => setSelectedDomain(e.target.value as DomainCategory)}
+              onChange={(e) => handleDomainChange(e.target.value as DomainCategory)}
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-400"
             >
-              {DOMAINS.map((domain) => (
-                <option key={domain} value={domain}>
-                  {domain}
-                </option>
+              {DOMAIN_GROUPS.map((group) => (
+                <optgroup key={group.id} label={group.label}>
+                  {group.domains.map((domain) => (
+                    <option key={domain} value={domain}>
+                      {domain}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </div>
@@ -348,13 +385,13 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
           {/* Custom Seed Vision */}
           <div className="space-y-2">
             <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
-              <span>Specific Angle or Subsystem Focus</span>
+              <span>Specific Angle or Feature Focus</span>
               <span className="text-[10px] text-slate-400 font-normal">Optional</span>
             </label>
             <textarea
               value={customPrompt}
               onChange={(e) => setCustomPrompt(e.target.value)}
-              placeholder="e.g. Include zero-copy ring buffers, distributed snapshots, Jepsen fault-injection, or a custom bytecode VM..."
+              placeholder="e.g. Daily seeded dungeon generator, offline pantry & meal planner, zero-copy ring buffer, or local smart-home rules..."
               rows={3}
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-emerald-400 resize-none font-mono"
             />
@@ -362,11 +399,20 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
 
           {/* Architectural Constraints */}
           <div className="space-y-2">
-            <label className="text-xs font-medium text-slate-300">
-              Architectural Constraints & Requirements
+            <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
+              <span>{isGameOrEveryday ? 'Design & Product Constraints' : 'Architectural Constraints & Requirements'}</span>
+              {selectedConstraints.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedConstraints([])}
+                  className="text-[11px] text-slate-400 hover:text-slate-200 font-normal transition-colors"
+                >
+                  Clear ({selectedConstraints.length})
+                </button>
+              )}
             </label>
             <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
-              {COMMON_CONSTRAINTS.map((constraint) => {
+              {activeConstraintsList.map((constraint) => {
                 const active = selectedConstraints.includes(constraint);
                 return (
                   <button
