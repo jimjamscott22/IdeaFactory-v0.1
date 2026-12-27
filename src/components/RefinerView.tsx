@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { IdeaItem } from '../types/idea';
+import { DEFAULT_GEMINI_MODEL } from '../lib/models';
 import { downloadFile } from '../utils/export';
 import { SaveToDriveModal } from './SaveToDriveModal';
 
@@ -55,7 +56,7 @@ export const RefinerView: React.FC<RefinerViewProps> = ({
   const [customQuestion, setCustomQuestion] = useState('');
   const [isRefining, setIsRefining] = useState(false);
   const [refinementResult, setRefinementResult] = useState<string>('');
-  const [selectedModel, setSelectedModel] = useState('gemini-3.8-flash');
+  const [selectedModel] = useState<string>(DEFAULT_GEMINI_MODEL);
   const [copied, setCopied] = useState(false);
   const [showDriveModal, setShowDriveModal] = useState(false);
 

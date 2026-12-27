@@ -35,6 +35,7 @@ import {
   PRIMARY_LANGUAGE_OPTIONS,
   isGamesOrEverydayDomain,
 } from '../lib/sketches';
+import { DEFAULT_GEMINI_MODEL, GENERATOR_MODEL_OPTIONS } from '../lib/models';
 import { formatIdeaAsMarkdown, formatIdeaAsGitHubIssue, downloadFile } from '../utils/export';
 import { SaveToDriveModal } from './SaveToDriveModal';
 
@@ -89,7 +90,7 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
   const [selectedConstraints, setSelectedConstraints] = useState<string[]>([
     'Write-Ahead Log (WAL) crash durability',
   ]);
-  const [selectedModel, setSelectedModel] = useState('gemini-3.8-flash');
+  const [selectedModel, setSelectedModel] = useState<string>(DEFAULT_GEMINI_MODEL);
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [activeTab, setActiveTab] = useState<'overview' | 'flow' | 'challenges' | 'roadmap' | 'interview'>('overview');
@@ -278,10 +279,11 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
                 onChange={(e) => setSelectedModel(e.target.value)}
                 className="bg-slate-950 text-slate-200 border border-slate-800 rounded px-2 py-0.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-emerald-400"
               >
-                <option value="gemini-3.8-flash">gemini-3.8-flash (Recommended)</option>
-                <option value="gemini-3.5-flash">gemini-3.5-flash</option>
-                <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Fast)</option>
-                <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (Complex)</option>
+                {GENERATOR_MODEL_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

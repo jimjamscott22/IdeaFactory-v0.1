@@ -20,7 +20,7 @@ import {
   normalizeGenerateIdeasRequest,
   parseSketches,
 } from './src/lib/sketches.ts';
-import { createLlmClient } from './src/lib/llm.ts';
+import { createLlmClient, DEFAULT_GEMINI_MODEL } from './src/lib/llm.ts';
 
 dotenv.config();
 
@@ -44,14 +44,14 @@ app.get('/api/llm-status', async (_req: Request, res: Response) => {
 });
 
 // ----------------------------------------------------
-// 1. API: Generate Idea using Gemini 3.8 Flash
+// 1. API: Generate Idea using Gemini Helium
 // ----------------------------------------------------
 app.post('/api/generate-idea', async (req: Request, res: Response) => {
   try {
     const {
       customPrompt = '',
       constraints = [],
-      model = 'gemini-3.8-flash',
+      model = DEFAULT_GEMINI_MODEL,
     } = req.body;
     const { system, userPrompt, language, complexity, domain } = buildGenerateIdeaPrompts({
       language: req.body?.language,
@@ -296,7 +296,7 @@ app.post('/api/refine-idea', async (req: Request, res: Response) => {
       idea,
       refinementType = 'architecture_flow',
       customQuestion = '',
-      model = 'gemini-3.8-flash',
+      model = DEFAULT_GEMINI_MODEL,
     } = req.body;
 
     if (!llm) {
@@ -324,7 +324,7 @@ app.post('/api/refine-idea', async (req: Request, res: Response) => {
 });
 
 // ----------------------------------------------------
-// 3. API: Multi-turn Chat using Gemini 3.8 Flash
+// 3. API: Multi-turn Chat using Gemini Helium
 // ----------------------------------------------------
 app.post('/api/chat', async (req: Request, res: Response) => {
   try {
@@ -332,7 +332,7 @@ app.post('/api/chat', async (req: Request, res: Response) => {
       messages = [],
       role = 'system_architect',
       currentIdeaContext = null,
-      model = 'gemini-3.8-flash',
+      model = DEFAULT_GEMINI_MODEL,
     } = req.body;
 
     if (!llm) {

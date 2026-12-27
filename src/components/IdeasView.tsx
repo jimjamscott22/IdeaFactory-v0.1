@@ -35,6 +35,7 @@ import {
   sketchToDraftIdea,
 } from '../lib/sketches';
 import { expandToSpec, requestIdeas, saveDraft } from '../lib/ideasApi';
+import { SKETCH_MODEL_OPTIONS } from '../lib/models';
 import { SketchCard } from './SketchCard';
 
 export interface IdeasOptions {
@@ -62,13 +63,6 @@ export const DEFAULT_IDEAS_OPTIONS: IdeasOptions = {
 };
 
 export const EMPTY_SKETCH_BATCH: SketchBatch = { sketches: [], isMock: false, savedDraftIds: {} };
-
-const MODEL_OPTIONS = [
-  { value: 'gemini-3.1-flash-lite', label: 'gemini-3.1-flash-lite (Fastest)' },
-  { value: 'gemini-3.8-flash', label: 'gemini-3.8-flash' },
-  { value: 'gemini-3.5-flash', label: 'gemini-3.5-flash' },
-  { value: 'gemini-3.1-pro-preview', label: 'gemini-3.1-pro-preview (Slow)' },
-];
 
 type DomainGroupFilter = 'all' | DomainGroupId;
 
@@ -259,7 +253,7 @@ export const IdeasView: React.FC<IdeasViewProps> = ({
             onChange={(e) => updateOptions({ model: e.target.value })}
             className="bg-slate-950 text-slate-200 border border-slate-800 rounded px-2 py-0.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-emerald-400"
           >
-            {MODEL_OPTIONS.map((option) => (
+            {SKETCH_MODEL_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>

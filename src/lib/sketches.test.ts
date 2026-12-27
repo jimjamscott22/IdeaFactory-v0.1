@@ -30,7 +30,7 @@ describe('normalizeGenerateIdeasRequest', () => {
       goal: 'Learning',
       count: 8,
       avoidTitles: ['Old Idea'],
-      model: 'gemini-3.5-flash',
+      model: 'gemini-4-hydrogen',
     };
     expect(normalizeGenerateIdeasRequest(input)).toEqual(input);
   });

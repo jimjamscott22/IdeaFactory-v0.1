@@ -154,7 +154,7 @@ services:
       - "5000:5000"
     environment:
       - GEMINI_API_KEY=\${GEMINI_API_KEY}
-      - GEMINI_MODEL=gemini-3.8-flash
+      - GEMINI_MODEL=gemini-helium
       - DATABASE_URL=postgres://ideafactory:ideafactory_secret@postgres:5432/ideafactory_db
     depends_on:
       postgres:
@@ -165,8 +165,8 @@ volumes:
 `;
 
   const PYTHON_GEMINI_CODE = `"""
-IdeaFactory Intelligence Engine: Gemini 3.8 Flash Service
-Updated from local Ollama to Gemini 3.8 Flash for ultra-fast, structured JSON generation.
+IdeaFactory Intelligence Engine: Gemini Helium Service
+Updated from local Ollama to Gemini Helium for ultra-fast, structured JSON generation.
 """
 
 import os
@@ -181,7 +181,7 @@ client = genai.Client(
     http_options={"headers": {"User-Agent": "aistudio-build"}}
 )
 
-MODEL_NAME = "gemini-3.8-flash"
+MODEL_NAME = "gemini-helium"
 
 class TechStack(BaseModel):
     language: str
@@ -209,7 +209,7 @@ class ProjectIdea(BaseModel):
     tags: List[str]
 
 def generate_project_idea(language: str, complexity: str, domain: str, focus: str = "") -> ProjectIdea:
-    """Generates a strictly structured project specification using Gemini 3.8 Flash."""
+    """Generates a strictly structured project specification using Gemini Helium."""
     prompt = f"""
     Generate an authentic, architect-grade software project idea.
     Language: {language}
@@ -293,7 +293,7 @@ func (s *Server) routes() {
             <span>Architecture & MCP Inspector</span>
           </h1>
           <p className="mt-1 text-sm text-slate-400 max-w-2xl">
-            Live interactive blueprint of IdeaFactory's multi-tier stack: PostgreSQL schema, Go/Rust concurrency API, Gemini 3.8 Flash Intelligence Engine, Model Context Protocol (MCP) server, and Docker infrastructure.
+            Live interactive blueprint of IdeaFactory's multi-tier stack: PostgreSQL schema, Go/Rust concurrency API, Gemini Helium Intelligence Engine, Model Context Protocol (MCP) server, and Docker infrastructure.
           </p>
         </div>
 
@@ -313,7 +313,7 @@ func (s *Server) routes() {
           { id: 'overview', label: 'Architecture Topology', icon: <Network className="w-3.5 h-3.5 text-amber-400" /> },
           { id: 'postgres', label: 'PostgreSQL & SQL Runner', icon: <Database className="w-3.5 h-3.5 text-cyan-400" /> },
           { id: 'backend', label: 'Go / Rust API Gateway', icon: <Server className="w-3.5 h-3.5 text-emerald-400" /> },
-          { id: 'intelligence', label: 'Gemini 3.8 Flash Engine', icon: <Cpu className="w-3.5 h-3.5 text-purple-400" /> },
+          { id: 'intelligence', label: 'Gemini Helium Engine', icon: <Cpu className="w-3.5 h-3.5 text-purple-400" /> },
           { id: 'mcp', label: 'Model Context Protocol (MCP)', icon: <Code2 className="w-3.5 h-3.5 text-rose-400" /> },
           { id: 'docker', label: 'Docker & Infrastructure', icon: <Container className="w-3.5 h-3.5 text-blue-400" /> },
         ].map((tab) => (
@@ -377,9 +377,9 @@ func (s *Server) routes() {
                 <span className="text-[11px] font-mono text-purple-400">Layer 3 · Intelligence</span>
                 <Zap className="w-4 h-4 text-purple-400" />
               </div>
-              <h3 className="text-sm font-bold text-slate-100">Gemini 3.8 Flash Service</h3>
+              <h3 className="text-sm font-bold text-slate-100">Gemini Helium Service</h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Updated from local Ollama to <span className="text-purple-300 font-semibold">Gemini 3.8 Flash</span> via Google GenAI SDK for deterministic JSON schemas and reasoning depth.
+                Updated from local Ollama to <span className="text-purple-300 font-semibold">Gemini Helium</span> via Google GenAI SDK for deterministic JSON schemas and reasoning depth.
               </p>
             </div>
           </div>
@@ -421,7 +421,7 @@ func (s *Server) routes() {
                   <span>◄─── Tool Call ───►</span>
                 </div>
                 <div className="text-center">
-                  <span className="text-purple-400 font-semibold">[Gemini 3.8 Flash Agent]</span>
+                  <span className="text-purple-400 font-semibold">[Gemini Helium Agent]</span>
                   <p className="text-[11px] text-slate-400 mt-0.5">Pydantic & Google GenAI SDK</p>
                 </div>
                 <div className="text-slate-600 flex items-center gap-1 text-xs">
@@ -585,7 +585,7 @@ CREATE INDEX idx_ideas_gin_stack ON ideas USING GIN (tech_stack);`}
               </button>
             </div>
             <p className="text-xs text-slate-400">
-              Handles fast REST routing, SQL connection pooling, and dispatches generation requests to the Python / Gemini 3.8 Flash intelligence worker.
+              Handles fast REST routing, SQL connection pooling, and dispatches generation requests to the Python / Gemini Helium intelligence worker.
             </p>
             <pre className="p-4 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[11px] text-slate-300 overflow-x-auto leading-relaxed max-h-96">
               {GO_API_CODE}
@@ -594,14 +594,14 @@ CREATE INDEX idx_ideas_gin_stack ON ideas USING GIN (tech_stack);`}
         </div>
       )}
 
-      {/* LAYER 4: GEMINI 3.8 FLASH INTELLIGENCE ENGINE (PYTHON) */}
+      {/* LAYER 4: GEMINI HELIUM INTELLIGENCE ENGINE (PYTHON) */}
       {activeLayer === 'intelligence' && (
         <div className="space-y-6">
           <div className="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                 <Zap className="w-4 h-4 text-purple-400" />
-                <span>Python Intelligence Engine (Gemini 3.8 Flash)</span>
+                <span>Python Intelligence Engine (Gemini Helium)</span>
               </h3>
               <button
                 onClick={() => handleCopy('py_code', PYTHON_GEMINI_CODE)}
@@ -616,9 +616,9 @@ CREATE INDEX idx_ideas_gin_stack ON ideas USING GIN (tech_stack);`}
             <div className="p-3.5 rounded-xl bg-purple-950/30 border border-purple-800/50 text-xs text-purple-200 leading-relaxed flex items-start gap-2.5">
               <Zap className="w-4 h-4 text-purple-400 flex-shrink-0 mt-0.5" />
               <div>
-                <span className="font-semibold text-purple-300">Phase 2 Updated: Gemini 3.8 Flash Integration.</span>
+                <span className="font-semibold text-purple-300">Phase 2 Updated: Gemini Helium Integration.</span>
                 <p className="text-[11px] text-purple-300/80 mt-0.5">
-                  Replaced local Ollama with Gemini 3.8 Flash (`gemini-3.8-flash`). This delivers sub-second inference, guaranteed deterministic Pydantic JSON schemas, and deep multi-disciplinary systems reasoning without requiring 24GB VRAM local GPU hardware.
+                  Replaced local Ollama with Gemini Helium (`gemini-helium`). This delivers sub-second inference, guaranteed deterministic Pydantic JSON schemas, and deep multi-disciplinary systems reasoning without requiring 24GB VRAM local GPU hardware.
                 </p>
               </div>
             </div>
@@ -723,7 +723,7 @@ CREATE INDEX idx_ideas_gin_stack ON ideas USING GIN (tech_stack);`}
               </button>
             </div>
             <p className="text-xs text-slate-400">
-              Containerizes PostgreSQL 16, the Go/Rust API Gateway, and the Python Gemini 3.8 Flash intelligence service with persistent volumes and healthchecks.
+              Containerizes PostgreSQL 16, the Go/Rust API Gateway, and the Python Gemini Helium intelligence service with persistent volumes and healthchecks.
             </p>
             <pre className="p-4 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[11px] text-slate-300 overflow-x-auto leading-relaxed max-h-96">
               {DOCKER_COMPOSE_CONTENT}

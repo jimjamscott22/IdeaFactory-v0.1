@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanModelText, createLlmClient, getValidGeminiModel, redactUrl, resolveProvider, toJsonSchema } from './llm';
+import {
+  buildGeminiInteractionParams,
+  cleanModelText,
+  createGeminiClient,
+  createLlmClient,
+  extractInteractionText,
+  getValidGeminiModel,
+  redactUrl,
+  resolveProvider,
+  toJsonSchema,
+} from './llm';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -50,9 +60,124 @@ describe('createLlmClient', () => {
 
 describe('getValidGeminiModel', () => {
   it('keeps known models and falls back otherwise', () => {
-    expect(getValidGeminiModel('gemini-3.5-flash')).toBe('gemini-3.5-flash');
-    expect(getValidGeminiModel('qwen-test')).toBe('gemini-3.8-flash');
-    expect(getValidGeminiModel()).toBe('gemini-3.8-flash');
+    expect(getValidGeminiModel('gemini-helium')).toBe('gemini-helium');
+    expect(getValidGeminiModel('gemini-3.5-flash-lite')).toBe('gemini-3.5-flash-lite');
+    expect(getValidGeminiModel('gemini-4-hydrogen')).toBe('gemini-4-hydrogen');
+    expect(getValidGeminiModel('gemini-3.8-flash')).toBe('gemini-helium');
+    expect(getValidGeminiModel('qwen-test')).toBe('gemini-helium');
+    expect(getValidGeminiModel()).toBe('gemini-helium');
+  });
+});
+
+describe('Gemini Interactions API client', () => {
+  it('builds a stateless single-turn request with lowercase JSON schema and omits deprecated temperature on gemini-helium', () => {
+    const params = buildGeminiInteractionParams(
+      {
+        system: 'Return JSON only.',
+        messages: [{ role: 'user', content: 'Generate an idea' }],
+        schema: { type: 'OBJECT', properties: { title: { type: 'STRING' } }, required: ['title'] },
+        temperature: 0.7,
+      },
+      'gemini-helium'
+    );
+
+    expect(params).toEqual({
+      model: 'gemini-helium',
+      input: 'Generate an idea',
+      store: false,
+      system_instruction: 'Return JSON only.',
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: { type: 'object', properties: { title: { type: 'string' } }, required: ['title'] },
+      },
+    });
+    expect(params).not.toHaveProperty('generation_config');
+  });
+
+  it('omits deprecated temperature on gemini-4-hydrogen and forwards it on gemini-3.5-flash-lite', () => {
+    const hydrogen = buildGeminiInteractionParams(
+      { messages: [{ role: 'user', content: 'Hi' }], temperature: 0.6 },
+      'gemini-4-hydrogen'
+    );
+    expect(hydrogen).not.toHaveProperty('generation_config');
+
+    const lite = buildGeminiInteractionParams(
+      { messages: [{ role: 'user', content: 'Hi' }], temperature: 0.6 },
+      'gemini-3.5-flash-lite'
+    );
+    expect(lite.generation_config).toEqual({ temperature: 0.6 });
+  });
+
+  it('maps multi-turn messages to typed user_input and model_output steps', () => {
+    const params = buildGeminiInteractionParams(
+      {
+        system: 'Be concise.',
+        messages: [
+          { role: 'user', content: 'First question' },
+          { role: 'assistant', content: 'First answer' },
+          { role: 'user', content: 'Follow-up' },
+        ],
+      },
+      'gemini-4-hydrogen'
+    );
+
+    expect(params.input).toEqual([
+      { type: 'user_input', content: [{ type: 'text', text: 'First question' }] },
+      { type: 'model_output', content: [{ type: 'text', text: 'First answer' }] },
+      { type: 'user_input', content: [{ type: 'text', text: 'Follow-up' }] },
+    ]);
+  });
+
+  it('extracts output_text or falls back to model_output steps', () => {
+    expect(extractInteractionText({ output_text: 'direct answer' })).toBe('direct answer');
+    expect(
+      extractInteractionText({
+        steps: [
+          { type: 'thought', content: [{ type: 'text', text: 'internal' }] },
+          { type: 'model_output', content: [{ type: 'text', text: 'part 1 ' }] },
+          { type: 'model_output', content: [{ type: 'text', text: 'part 2' }] },
+        ],
+      })
+    ).toBe('part 1 part 2');
+  });
+
+  it('calls interactions.create and reports Gemini Helium status', async () => {
+    const createMock = vi.fn().mockResolvedValue({ output_text: '```json\n{"ok":true}\n```' });
+    const client = createGeminiClient('test-key', { create: createMock });
+
+    const res = await client.generate(
+      {
+        system: 'json',
+        messages: [{ role: 'user', content: 'go' }],
+        schema: { type: 'OBJECT', properties: { ok: { type: 'BOOLEAN' } } },
+      },
+      'gemini-4-hydrogen'
+    );
+
+    expect(createMock).toHaveBeenCalledTimes(1);
+    expect(res).toEqual({ text: '{"ok":true}', model: 'gemini-4-hydrogen' });
+    await expect(client.status()).resolves.toEqual({
+      provider: 'gemini',
+      label: 'Gemini Helium',
+      model: 'gemini-helium',
+    });
+  });
+
+  it('formats 403 and 429 API errors with actionable Settings > Secrets guidance', async () => {
+    const authClient = createGeminiClient('bad-key', {
+      create: vi.fn().mockRejectedValue(Object.assign(new Error('PERMISSION_DENIED'), { status: 403 })),
+    });
+    await expect(authClient.generate({ messages: [{ role: 'user', content: 'hi' }] })).rejects.toThrow(
+      'Settings > Secrets'
+    );
+
+    const quotaClient = createGeminiClient('free-key', {
+      create: vi.fn().mockRejectedValue(Object.assign(new Error('RESOURCE_EXHAUSTED'), { status: 429 })),
+    });
+    await expect(quotaClient.generate({ messages: [{ role: 'user', content: 'hi' }] })).rejects.toThrow(
+      'quota exceeded'
+    );
   });
 });
 
@@ -153,7 +278,7 @@ describe('LM Studio client', () => {
   it('ignores the Gemini model the UI asks for', async () => {
     const fetchMock = vi.fn().mockResolvedValue(completion('ok'));
     const client = createLlmClient(lmEnv, fetchMock)!;
-    await client.generate({ messages: [{ role: 'user', content: 'hi' }] }, 'gemini-3.8-flash');
+    await client.generate({ messages: [{ role: 'user', content: 'hi' }] }, 'gemini-helium');
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe('qwen-test');
   });
 

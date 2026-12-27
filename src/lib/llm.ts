@@ -1,6 +1,15 @@
 // Server-side text generation behind one interface, so routes do not care whether
 // Gemini or a local LM Studio server answers. Imported by server.ts only.
 import { GoogleGenAI } from '@google/genai';
+import {
+  DEFAULT_GEMINI_DISPLAY_NAME,
+  DEFAULT_GEMINI_MODEL,
+  GEMINI_MODEL_IDS,
+  type GeminiModelId,
+  isValidGeminiModel,
+} from './models.ts';
+
+export { DEFAULT_GEMINI_MODEL, GEMINI_MODEL_IDS, type GeminiModelId };
 
 export type LlmProvider = 'gemini' | 'lmstudio';
 
@@ -39,19 +48,16 @@ export interface LlmClient {
 type Env = Record<string, string | undefined>;
 type FetchLike = typeof fetch;
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 export const DEFAULT_LMSTUDIO_BASE_URL = 'http://localhost:1234/v1';
 const DEFAULT_LMSTUDIO_TIMEOUT_MS = 300_000; // local models can be slow
 
-const VALID_GEMINI_MODELS = [
-  'gemini-3.8-flash',
-  'gemini-3.5-flash',
-  'gemini-3.1-flash-lite',
-  'gemini-3.1-pro-preview',
-];
+const NO_TEMPERATURE_GEMINI_MODELS = new Set<GeminiModelId>([
+  'gemini-helium',
+  'gemini-4-hydrogen',
+]);
 
-export function getValidGeminiModel(requestedModel?: string): string {
-  return requestedModel && VALID_GEMINI_MODELS.includes(requestedModel) ? requestedModel : DEFAULT_GEMINI_MODEL;
+export function getValidGeminiModel(requestedModel?: string): GeminiModelId {
+  return isValidGeminiModel(requestedModel) ? requestedModel : DEFAULT_GEMINI_MODEL;
 }
 
 /** Which provider the environment asks for, or null for demo mode. Throws on an unknown name. */
@@ -105,29 +111,127 @@ export function cleanModelText(text: string, expectJson: boolean): string {
   }
 }
 
-function createGeminiClient(apiKey: string): LlmClient {
-  const ai = new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } });
+interface GeminiInteractionsApi {
+  create(params: Record<string, unknown>): Promise<{
+    output_text?: string;
+    steps?: Array<{
+      type?: string;
+      content?: Array<{ type?: string; text?: string }>;
+    }>;
+  }>;
+}
+
+/** Builds a stateless Interactions API request payload for Gemini text models. */
+export function buildGeminiInteractionParams(request: LlmRequest, model: GeminiModelId): Record<string, unknown> {
+  const input =
+    request.messages.length === 1 && request.messages[0].role === 'user'
+      ? request.messages[0].content
+      : request.messages.map((message) => ({
+          type: message.role === 'assistant' ? 'model_output' : 'user_input',
+          content: [{ type: 'text', text: message.content }],
+        }));
+
+  const params: Record<string, unknown> = {
+    model,
+    input,
+    store: false,
+  };
+
+  if (request.system) {
+    params.system_instruction = request.system;
+  }
+
+  if (request.schema) {
+    params.response_format = {
+      type: 'text',
+      mime_type: 'application/json',
+      schema: toJsonSchema(request.schema) as Record<string, unknown>,
+    };
+  }
+
+  if (request.temperature !== undefined && !NO_TEMPERATURE_GEMINI_MODELS.has(model)) {
+    params.generation_config = { temperature: request.temperature };
+  }
+
+  return params;
+}
+
+/** Extracts text output from an Interactions API response, falling back to model_output steps. */
+export function extractInteractionText(interaction: {
+  output_text?: string;
+  steps?: Array<{
+    type?: string;
+    content?: Array<{ type?: string; text?: string }>;
+  }>;
+}): string {
+  if (typeof interaction.output_text === 'string' && interaction.output_text.trim()) {
+    return interaction.output_text;
+  }
+  if (!Array.isArray(interaction.steps)) return '';
+
+  let combined = '';
+  for (const step of interaction.steps) {
+    if (step?.type === 'model_output' && Array.isArray(step.content)) {
+      for (const part of step.content) {
+        if (part?.type === 'text' && typeof part.text === 'string') {
+          combined += part.text;
+        }
+      }
+    }
+  }
+  return combined;
+}
+
+function formatGeminiError(error: unknown, model: GeminiModelId): Error {
+  const status = typeof (error as { status?: unknown })?.status === 'number' ? (error as { status: number }).status : undefined;
+  const message = error instanceof Error ? error.message : String(error);
+
+  if (status === 403 || /PERMISSION_DENIED|API_KEY_INVALID/i.test(message)) {
+    return new Error(
+      `Gemini API authentication failed (${message}). Check your API key in Settings > Secrets.`
+    );
+  }
+  if (status === 429 || /RESOURCE_EXHAUSTED/i.test(message)) {
+    return new Error(
+      `Gemini API rate limit or quota exceeded for ${model}. Try again shortly or select a billing-enabled API key in Settings > Secrets.`
+    );
+  }
+  if (status === 404 || /NOT_FOUND/i.test(message)) {
+    return new Error(`Gemini model "${model}" was not found (${message}).`);
+  }
+  return error instanceof Error ? error : new Error(message);
+}
+
+export function createGeminiClient(apiKey: string, interactionsOverride?: GeminiInteractionsApi): LlmClient {
+  const interactions: GeminiInteractionsApi =
+    interactionsOverride ??
+    (new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    }).interactions as unknown as GeminiInteractionsApi);
 
   return {
     provider: 'gemini',
     async generate(request, requestedModel) {
       const model = getValidGeminiModel(requestedModel);
-      const response = await ai.models.generateContent({
-        model,
-        contents: request.messages.map((message) => ({
-          role: message.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: message.content }],
-        })),
-        config: {
-          systemInstruction: request.system,
-          ...(request.schema ? { responseMimeType: 'application/json', responseSchema: request.schema } : {}),
-          ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
-        },
-      });
-      return { text: response.text ?? '', model };
+      const params = buildGeminiInteractionParams(request, model);
+
+      let interaction;
+      try {
+        interaction = await interactions.create(params);
+      } catch (error) {
+        throw formatGeminiError(error, model);
+      }
+
+      const rawText = extractInteractionText(interaction);
+      const text = cleanModelText(rawText, !!request.schema);
+      if (!text) {
+        throw new Error(`Gemini model "${model}" returned an empty response.`);
+      }
+      return { text, model };
     },
     async status() {
-      return { provider: 'gemini', label: 'Gemini 3.8 Flash' };
+      return { provider: 'gemini', label: DEFAULT_GEMINI_DISPLAY_NAME, model: DEFAULT_GEMINI_MODEL };
     },
   };
 }

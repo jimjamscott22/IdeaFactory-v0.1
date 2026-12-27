@@ -12,6 +12,7 @@ import type {
   ProjectGoal,
 } from '../types/idea';
 import { DEMO_SKETCH_POOL, GOAL_REASONS, type DemoSketchSeed } from '../data/demoSketches.ts';
+import { DEFAULT_GEMINI_MODEL, DEFAULT_SKETCH_GEMINI_MODEL } from './models.ts';
 
 export const LANGUAGE_OPTIONS: ProgrammingLanguage[] = [
   'Any Language',
@@ -385,8 +386,8 @@ export const DEFAULT_IDEAS_REQUEST: GenerateIdeasRequest = {
   avoidTitles: [],
 };
 
-export const DEFAULT_SKETCH_MODEL = 'gemini-3.1-flash-lite';
-export const DEFAULT_EXPAND_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_SKETCH_MODEL = DEFAULT_SKETCH_GEMINI_MODEL;
+export const DEFAULT_EXPAND_MODEL = DEFAULT_GEMINI_MODEL;
 
 export const MAX_AVOID_TITLES = 20;
 const MAX_AVOID_TITLE_LENGTH = 120;

@@ -68,7 +68,7 @@ describe('expandToSpec', () => {
   it('calls /api/generate-idea with the expand prompt and returns the idea', async () => {
     const idea = { id: 'idea-1', title: 'Tiny KV' } as IdeaItem;
     const fn = mockFetch(json(200, { idea }));
-    await expect(expandToSpec(source, 'gemini-3.8-flash')).resolves.toEqual(idea);
+    await expect(expandToSpec(source, 'gemini-helium')).resolves.toEqual(idea);
     expect(fn.mock.calls[0][0]).toBe('/api/generate-idea');
     expect(sentBody(fn)).toEqual({
       language: 'Go',
@@ -78,13 +78,13 @@ describe('expandToSpec', () => {
       sourcePitch: 'A tiny key-value store.',
       customPrompt: buildExpandPrompt(source),
       constraints: [],
-      model: 'gemini-3.8-flash',
+      model: 'gemini-helium',
     });
   });
 
   it('throws when the response has no idea', async () => {
     mockFetch(json(200, {}));
-    await expect(expandToSpec(source, 'gemini-3.8-flash')).rejects.toThrow('No specification was returned');
+    await expect(expandToSpec(source, 'gemini-helium')).rejects.toThrow('No specification was returned');
   });
 
   it('persists the demo-mode expanded idea in the server repository and keeps sketch title/pitch', async () => {

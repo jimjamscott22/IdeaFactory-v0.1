@@ -17,6 +17,7 @@ import { IdeaItem } from './types/idea';
 import { SEED_IDEAS } from './data/seedIdeas';
 import { expandToSpec } from './lib/ideasApi';
 import { DEFAULT_EXPAND_MODEL } from './lib/sketches';
+import { DEFAULT_GEMINI_DISPLAY_NAME } from './lib/models';
 import { User } from 'firebase/auth';
 import { initAuth, googleSignIn, logout } from './lib/auth';
 
@@ -29,7 +30,7 @@ export default function App() {
   // Ideas tab state lives here so it survives tab switches.
   const [ideasOptions, setIdeasOptions] = useState<IdeasOptions>(DEFAULT_IDEAS_OPTIONS);
   const [sketchBatch, setSketchBatch] = useState<SketchBatch>(EMPTY_SKETCH_BATCH);
-  const [llmLabel, setLlmLabel] = useState('Gemini 3.8 Flash');
+  const [llmLabel, setLlmLabel] = useState<string>(DEFAULT_GEMINI_DISPLAY_NAME);
 
   // Google Drive auth state
   const [googleUser, setGoogleUser] = useState<User | null>(null);

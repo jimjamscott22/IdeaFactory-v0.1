@@ -18,6 +18,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { ChatMessage, ChatRole, IdeaItem } from '../types/idea';
+import { CHAT_MODEL_OPTIONS, DEFAULT_GEMINI_DISPLAY_NAME, DEFAULT_GEMINI_MODEL } from '../lib/models';
 
 interface ChatbotViewProps {
   currentIdeaContext: IdeaItem | null;
@@ -31,7 +32,7 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
   allIdeas,
 }) => {
   const [selectedRole, setSelectedRole] = useState<ChatRole>('system_architect');
-  const [selectedModel, setSelectedModel] = useState<string>('gemini-3.8-flash');
+  const [selectedModel, setSelectedModel] = useState<string>(DEFAULT_GEMINI_MODEL);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -41,9 +42,9 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
       id: 'init-1',
       role: 'model',
       content:
-        "Hello! I am your IdeaFactory Systems Architect assistant, powered by Gemini 3.8 Flash.\n\nI can help you:\n- Dissect difficult distributed systems protocols (Raft, Paxos, 2PC)\n- Design lock-free data structures, LSM-Trees, and zero-copy pipelines\n- Draft idiomatic Rust traits, Go channels, or Zig memory allocators\n- Simulate tough technical interview questions on your chosen project\n\nHow can we engineer your system today?",
+        `Hello! I am your IdeaFactory Systems Architect assistant, powered by ${DEFAULT_GEMINI_DISPLAY_NAME}.\n\nI can help you:\n- Dissect difficult distributed systems protocols (Raft, Paxos, 2PC)\n- Design lock-free data structures, LSM-Trees, and zero-copy pipelines\n- Draft idiomatic Rust traits, Go channels, or Zig memory allocators\n- Simulate tough technical interview questions on your chosen project\n\nHow can we engineer your system today?`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      modelUsed: 'gemini-3.8-flash',
+      modelUsed: DEFAULT_GEMINI_MODEL,
     },
   ]);
 
@@ -174,7 +175,7 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
           <div className="flex items-center gap-2 text-xs font-mono text-purple-400 mb-1.5 uppercase tracking-wider">
             <span>Conversational Intelligence</span>
             <span>·</span>
-            <span>Gemini 3.8 Flash Assistant</span>
+            <span>{DEFAULT_GEMINI_DISPLAY_NAME} Assistant</span>
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-100 flex items-center gap-2.5">
             <span>AI Architect & Co-Founder Chat</span>
@@ -192,10 +193,11 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
             onChange={(e) => setSelectedModel(e.target.value)}
             className="bg-slate-950 text-slate-200 border border-slate-800 rounded-lg px-2.5 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-purple-400"
           >
-            <option value="gemini-3.8-flash">gemini-3.8-flash (Default)</option>
-            <option value="gemini-3.5-flash">gemini-3.5-flash (General)</option>
-            <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Fast)</option>
-            <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (Complex)</option>
+            {CHAT_MODEL_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
         </div>
       </div>
