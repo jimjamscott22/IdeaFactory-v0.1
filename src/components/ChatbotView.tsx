@@ -24,29 +24,33 @@ interface ChatbotViewProps {
   currentIdeaContext: IdeaItem | null;
   onSelectIdeaContext: (idea: IdeaItem | null) => void;
   allIdeas: IdeaItem[];
+  messages: ChatMessage[];
+  selectedRole: ChatRole;
+  setSelectedRole: (role: ChatRole) => void;
+  selectedModel: string;
+  setSelectedModel: (model: string) => void;
+  isLoading: boolean;
+  onSendMessage: (text: string) => void;
+  onResetChat: () => void;
+  onRetryLastMessage: () => void;
 }
 
 export const ChatbotView: React.FC<ChatbotViewProps> = ({
   currentIdeaContext,
   onSelectIdeaContext,
   allIdeas,
+  messages,
+  selectedRole,
+  setSelectedRole,
+  selectedModel,
+  setSelectedModel,
+  isLoading,
+  onSendMessage,
+  onResetChat,
+  onRetryLastMessage,
 }) => {
-  const [selectedRole, setSelectedRole] = useState<ChatRole>('system_architect');
-  const [selectedModel, setSelectedModel] = useState<string>(DEFAULT_GEMINI_MODEL);
   const [inputMessage, setInputMessage] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'init-1',
-      role: 'model',
-      content:
-        `Hello! I am your IdeaFactory Systems Architect assistant, powered by ${DEFAULT_GEMINI_DISPLAY_NAME}.\n\nI can help you:\n- Dissect difficult distributed systems protocols (Raft, Paxos, 2PC)\n- Design lock-free data structures, LSM-Trees, and zero-copy pipelines\n- Draft idiomatic Rust traits, Go channels, or Zig memory allocators\n- Simulate tough technical interview questions on your chosen project\n\nHow can we engineer your system today?`,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      modelUsed: DEFAULT_GEMINI_MODEL,
-    },
-  ]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -54,59 +58,10 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isLoading]);
 
-  const handleSendMessage = async (textToSend = inputMessage) => {
+  const handleSendMessage = (textToSend = inputMessage) => {
     if (!textToSend.trim() || isLoading) return;
-
-    const userMsg: ChatMessage = {
-      id: `usr-${Date.now()}`,
-      role: 'user',
-      content: textToSend.trim(),
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
-
-    const newHistory = [...messages, userMsg];
-    setMessages(newHistory);
     setInputMessage('');
-    setIsLoading(true);
-
-    try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: newHistory.map((m) => ({ role: m.role, content: m.content })),
-          role: selectedRole,
-          currentIdeaContext,
-          model: selectedModel,
-        }),
-      });
-
-      if (!res.ok) {
-        throw new Error(`Chat request failed with status ${res.status}`);
-      }
-
-      const data = await res.json();
-      const modelMsg: ChatMessage = {
-        id: `ai-${Date.now()}`,
-        role: 'model',
-        content: data.reply || 'No response generated.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        modelUsed: data.model || selectedModel,
-      };
-
-      setMessages((prev) => [...prev, modelMsg]);
-    } catch (err: any) {
-      console.error('Chat error:', err);
-      const errMsg: ChatMessage = {
-        id: `err-${Date.now()}`,
-        role: 'model',
-        content: `Error communicating with the AI model: ${err.message}`,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-      setMessages((prev) => [...prev, errMsg]);
-    } finally {
-      setIsLoading(false);
-    }
+    onSendMessage(textToSend.trim());
   };
 
   const handleCopyMessage = (id: string, text: string) => {
@@ -116,16 +71,7 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
   };
 
   const handleResetChat = () => {
-    setMessages([
-      {
-        id: `init-${Date.now()}`,
-        role: 'model',
-        content:
-          "Conversation reset. I am ready to review architectures, inspect memory layouts, or draft code blueprints with you.",
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        modelUsed: selectedModel,
-      },
-    ]);
+    onResetChat();
   };
 
   const rolesConfig: { id: ChatRole; label: string; desc: string; icon: React.ReactNode }[] = [
@@ -273,6 +219,7 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
           {messages.map((msg) => {
             const isUser = msg.role === 'user';
+            const isError = !!msg.isError;
             return (
               <div
                 key={msg.id}
@@ -281,20 +228,41 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
                 }`}
               >
                 {!isUser && (
-                  <div className="w-7 h-7 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 flex-shrink-0 mt-0.5">
-                    <Bot className="w-4 h-4" />
+                  <div
+                    className={`w-7 h-7 rounded-lg border flex items-center justify-center flex-shrink-0 mt-0.5 ${
+                      isError
+                        ? 'bg-rose-500/10 border-rose-500/35 text-rose-400'
+                        : 'bg-purple-500/10 border-purple-500/30 text-purple-400'
+                    }`}
+                  >
+                    {isError ? <AlertCircle className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
                   </div>
                 )}
 
                 <div
+                  role={isError ? 'alert' : undefined}
                   className={`max-w-[85%] sm:max-w-[75%] rounded-2xl p-4 space-y-2 ${
                     isUser
                       ? 'bg-purple-600 text-slate-100 rounded-tr-sm'
-                      : 'bg-slate-950/90 text-slate-200 border border-slate-800 rounded-tl-sm shadow-sm'
+                      : isError
+                        ? 'bg-rose-950/35 text-rose-100 border border-rose-500/35 rounded-tl-sm shadow-sm'
+                        : 'bg-slate-950/90 text-slate-200 border border-slate-800 rounded-tl-sm shadow-sm'
                   }`}
                 >
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono gap-4 pb-1 border-b border-white/10">
-                    <span>{isUser ? 'You' : `AI Architect (${msg.modelUsed || selectedModel})`}</span>
+                  <div
+                    className={`flex items-center justify-between text-[10px] font-mono gap-4 pb-1 border-b ${
+                      isError
+                        ? 'text-rose-300 border-rose-500/20'
+                        : 'text-slate-400 border-white/10'
+                    }`}
+                  >
+                    <span>
+                      {isUser
+                        ? 'You'
+                        : isError
+                          ? 'Model request failed'
+                          : `AI Architect (${msg.modelUsed || selectedModel})`}
+                    </span>
                     <span>{msg.timestamp}</span>
                   </div>
 
@@ -304,8 +272,20 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
                   </div>
 
                   {!isUser && (
-                    <div className="pt-2 flex items-center justify-end">
+                    <div className="pt-2 flex items-center justify-end gap-3">
+                      {isError && (
+                        <button
+                          type="button"
+                          onClick={onRetryLastMessage}
+                          disabled={isLoading}
+                          className="text-[11px] text-rose-200 hover:text-white inline-flex items-center gap-1 font-medium transition-colors disabled:opacity-50"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Retry</span>
+                        </button>
+                      )}
                       <button
+                        type="button"
                         onClick={() => handleCopyMessage(msg.id, msg.content)}
                         className="text-[10px] text-slate-500 hover:text-slate-300 flex items-center gap-1 transition-colors"
                       >

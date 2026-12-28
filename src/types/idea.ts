@@ -138,6 +138,7 @@ export interface ChatMessage {
   content: string;
   timestamp: string;
   modelUsed?: string;
+  isError?: boolean;
 }
 
 export interface McpToolCall {

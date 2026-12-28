@@ -48,6 +48,7 @@ const DraftExpandPanel: React.FC<{ idea: IdeaItem; onExpandDraft: (idea: IdeaIte
       await onExpandDraft(idea);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not expand this idea.');
+    } finally {
       setIsExpanding(false);
     }
   };

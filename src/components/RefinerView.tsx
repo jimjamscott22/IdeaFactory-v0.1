@@ -3,6 +3,7 @@ import {
   FileCode2,
   Database,
   AlertOctagon,
+  AlertTriangle,
   CalendarCheck,
   Award,
   Sparkles,
@@ -11,30 +12,15 @@ import {
   Check,
   Send,
   Download,
-  Share2,
-  Layers,
-  ChevronDown,
+  RotateCcw,
   UploadCloud,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { IdeaItem } from '../types/idea';
-import { DEFAULT_GEMINI_MODEL } from '../lib/models';
 import { downloadFile } from '../utils/export';
 import { SaveToDriveModal } from './SaveToDriveModal';
 
-interface RefinerViewProps {
-  idea: IdeaItem | null;
-  onUpdateIdea: (updated: IdeaItem) => void;
-  allIdeas: IdeaItem[];
-  onSelectIdea: (selected: IdeaItem) => void;
-  onOpenInChat: (idea: IdeaItem) => void;
-  user?: User | null;
-  token?: string | null;
-  onAuthChange?: (user: User | null, token: string | null) => void;
-}
-
-
-type RefinementMode =
+export type RefinementMode =
   | 'sql_schema'
   | 'pitfalls_edge_cases'
   | 'starter_code'
@@ -42,55 +28,51 @@ type RefinementMode =
   | 'interview_defense'
   | 'custom_query';
 
+interface RefinerViewProps {
+  idea: IdeaItem | null;
+  onUpdateIdea: (updated: IdeaItem) => void;
+  allIdeas: IdeaItem[];
+  onSelectIdea: (selected: IdeaItem) => void;
+  onOpenInChat: (idea: IdeaItem) => void;
+  activeMode: RefinementMode;
+  setActiveMode: (mode: RefinementMode) => void;
+  customQuestion: string;
+  setCustomQuestion: (question: string) => void;
+  isRefining: boolean;
+  refinementResult: string;
+  refinementError: string;
+  onRunRefine: (mode: RefinementMode, customQ?: string) => void;
+  onClearResult: () => void;
+  user?: User | null;
+  token?: string | null;
+  onAuthChange?: (user: User | null, token: string | null) => void;
+}
+
+
 export const RefinerView: React.FC<RefinerViewProps> = ({
   idea,
-  onUpdateIdea,
   allIdeas,
   onSelectIdea,
   onOpenInChat,
+  activeMode,
+  setActiveMode,
+  customQuestion,
+  setCustomQuestion,
+  isRefining,
+  refinementResult,
+  refinementError,
+  onRunRefine,
+  onClearResult,
   user,
   token,
   onAuthChange,
 }) => {
-  const [activeMode, setActiveMode] = useState<RefinementMode>('starter_code');
-  const [customQuestion, setCustomQuestion] = useState('');
-  const [isRefining, setIsRefining] = useState(false);
-  const [refinementResult, setRefinementResult] = useState<string>('');
-  const [selectedModel] = useState<string>(DEFAULT_GEMINI_MODEL);
   const [copied, setCopied] = useState(false);
   const [showDriveModal, setShowDriveModal] = useState(false);
 
-
-  // Pre-seed some default refinement content if not yet generated
-  const handleRefine = async (mode: RefinementMode = activeMode, customQ = customQuestion) => {
+  const handleRefine = (mode: RefinementMode = activeMode, customQ = customQuestion) => {
     if (!idea) return;
-    setIsRefining(true);
-    setRefinementResult('');
-
-    try {
-      const res = await fetch('/api/refine-idea', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          idea,
-          refinementType: mode,
-          customQuestion: customQ,
-          model: selectedModel,
-        }),
-      });
-
-      if (!res.ok) {
-        throw new Error(`Refinement failed with status ${res.status}`);
-      }
-
-      const data = await res.json();
-      setRefinementResult(data.content || 'Refinement complete.');
-    } catch (err: any) {
-      console.error('Refinement error:', err);
-      setRefinementResult(`Error during refinement: ${err.message}`);
-    } finally {
-      setIsRefining(false);
-    }
+    onRunRefine(mode, customQ);
   };
 
   const handleCopy = () => {
@@ -187,7 +169,7 @@ export const RefinerView: React.FC<RefinerViewProps> = ({
               const match = allIdeas.find((i) => i.id === e.target.value);
               if (match) {
                 onSelectIdea(match);
-                setRefinementResult('');
+                onClearResult();
               }
             }}
             className="bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-cyan-400 max-w-xs font-mono truncate"
@@ -356,8 +338,31 @@ export const RefinerView: React.FC<RefinerViewProps> = ({
             <div className="py-20 flex flex-col items-center justify-center space-y-3 text-slate-400">
               <div className="w-6 h-6 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
               <p className="text-xs">
-                Refining technical specification with Gemini 3.8 Flash pipeline...
+                Refining technical specification… check the status card in the bottom-right for live progress.
               </p>
+            </div>
+          ) : refinementError ? (
+            <div
+              role="alert"
+              className="my-8 max-w-xl mx-auto p-4 rounded-xl bg-rose-950/35 border border-rose-500/35 text-rose-200 space-y-3 font-sans"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <div className="space-y-1 min-w-0">
+                  <p className="text-xs font-semibold text-rose-100">Refinement request failed</p>
+                  <p className="text-xs text-rose-200/90 leading-relaxed break-words">{refinementError}</p>
+                </div>
+              </div>
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => handleRefine(activeMode, customQuestion)}
+                  className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-100 border border-rose-500/35 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Retry refinement</span>
+                </button>
+              </div>
             </div>
           ) : refinementResult ? (
             <div className="whitespace-pre-wrap selection:bg-cyan-500/30">

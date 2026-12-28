@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ChevronDown,
@@ -34,7 +34,7 @@ import {
   clampIdeaCount,
   sketchToDraftIdea,
 } from '../lib/sketches';
-import { expandToSpec, requestIdeas, saveDraft } from '../lib/ideasApi';
+import { saveDraft } from '../lib/ideasApi';
 import { SKETCH_MODEL_OPTIONS } from '../lib/models';
 import { SketchCard } from './SketchCard';
 
@@ -117,8 +117,12 @@ interface IdeasViewProps {
   setOptions: (options: IdeasOptions) => void;
   batch: SketchBatch;
   setBatch: React.Dispatch<React.SetStateAction<SketchBatch>>;
+  isGenerating: boolean;
+  error: string;
+  onGenerateIdeas: (effectiveCount: number) => void;
+  onCancelGenerateIdeas: () => void;
   onSaveDraft: (draft: IdeaItem) => void;
-  onExpanded: (idea: IdeaItem, draftId?: string) => void;
+  onExpandSketch: (sketch: IdeaSketch, model: string) => Promise<void>;
 }
 
 export const IdeasView: React.FC<IdeasViewProps> = ({
@@ -126,17 +130,17 @@ export const IdeasView: React.FC<IdeasViewProps> = ({
   setOptions,
   batch,
   setBatch,
+  isGenerating,
+  error,
+  onGenerateIdeas,
+  onCancelGenerateIdeas,
   onSaveDraft,
-  onExpanded,
+  onExpandSketch,
 }) => {
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [error, setError] = useState('');
   const [showAllLanguages, setShowAllLanguages] = useState(false);
   const [domainGroupFilter, setDomainGroupFilter] = useState<DomainGroupFilter>('all');
   const [countDraft, setCountDraft] = useState(String(options.count));
-  const abortRef = useRef<AbortController | null>(null);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
   useEffect(() => {
     setCountDraft(String(options.count));
   }, [options.count]);
@@ -150,9 +154,9 @@ export const IdeasView: React.FC<IdeasViewProps> = ({
       ? DOMAIN_GROUPS
       : DOMAIN_GROUPS.filter((group) => group.id === domainGroupFilter);
 
-  // Changing any option cancels an in-flight request so a stale batch never lands.
+  // Changing any option cancels an in-flight batch request so a stale batch never lands.
   const updateOptions = (patch: Partial<IdeasOptions>) => {
-    abortRef.current?.abort();
+    onCancelGenerateIdeas();
     setOptions({ ...options, ...patch });
   };
 
@@ -180,40 +184,13 @@ export const IdeasView: React.FC<IdeasViewProps> = ({
     updateOptions({ count: next });
   };
 
-  const runGenerate = async () => {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+  const runGenerate = () => {
     const effectiveCount = clampIdeaCount(countDraft);
     if (effectiveCount !== options.count) {
       setOptions({ ...options, count: effectiveCount });
       setCountDraft(String(effectiveCount));
     }
-
-    setIsGenerating(true);
-    setError('');
-
-    try {
-      const { model, ...params } = options;
-      const result = await requestIdeas(
-        {
-          ...params,
-          count: effectiveCount,
-          avoidTitles: batch.sketches.map((sketch) => sketch.title),
-          model,
-        },
-        controller.signal
-      );
-      setBatch({ sketches: result.sketches, isMock: result.isMock, savedDraftIds: {} });
-    } catch (err) {
-      if (controller.signal.aborted) return;
-      setError(err instanceof Error ? err.message : 'Failed to generate ideas. Please try again.');
-    } finally {
-      if (abortRef.current === controller) {
-        abortRef.current = null;
-        setIsGenerating(false);
-      }
-    }
+    onGenerateIdeas(effectiveCount);
   };
 
   const handleSave = async (sketch: IdeaSketch) => {
@@ -223,8 +200,7 @@ export const IdeasView: React.FC<IdeasViewProps> = ({
   };
 
   const handleExpand = async (sketch: IdeaSketch) => {
-    const idea = await expandToSpec(sketch, options.model);
-    onExpanded(idea, batch.savedDraftIds[sketch.id]);
+    await onExpandSketch(sketch, options.model);
   };
 
   return (

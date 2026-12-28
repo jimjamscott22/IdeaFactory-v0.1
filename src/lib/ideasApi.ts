@@ -47,7 +47,11 @@ export async function saveDraft(draft: IdeaItem): Promise<IdeaItem> {
   return data.idea ?? draft;
 }
 
-export async function expandToSpec(source: ExpandSource, model: string): Promise<IdeaItem> {
+export async function expandToSpec(
+  source: ExpandSource,
+  model: string,
+  signal?: AbortSignal
+): Promise<IdeaItem> {
   const res = await fetch('/api/generate-idea', {
     method: 'POST',
     headers: JSON_HEADERS,
@@ -61,6 +65,7 @@ export async function expandToSpec(source: ExpandSource, model: string): Promise
       constraints: [],
       model,
     }),
+    signal,
   });
   if (!res.ok) {
     throw new Error(await errorMessage(res, `Expanding failed (${res.status})`));
@@ -70,6 +75,83 @@ export async function expandToSpec(source: ExpandSource, model: string): Promise
     throw new Error('No specification was returned');
   }
   return data.idea;
+}
+
+export interface GenerateSpecPayload {
+  language: string;
+  complexity: string;
+  domain: string;
+  customPrompt: string;
+  constraints: string[];
+  model: string;
+}
+
+export async function generateProjectSpec(
+  payload: GenerateSpecPayload,
+  signal?: AbortSignal
+): Promise<{ idea: IdeaItem; model?: string; isMock?: boolean }> {
+  const res = await fetch('/api/generate-idea', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload),
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(await errorMessage(res, `Specification generation failed (${res.status})`));
+  }
+  const data = await res.json();
+  if (!data.idea) {
+    throw new Error('No specification was returned by the model.');
+  }
+  return { idea: data.idea, model: data.model, isMock: !!data.isMock };
+}
+
+export interface RefineSpecPayload {
+  idea: IdeaItem;
+  refinementType: string;
+  customQuestion: string;
+  model: string;
+}
+
+export async function refineProjectSpec(
+  payload: RefineSpecPayload,
+  signal?: AbortSignal
+): Promise<{ content: string; model?: string }> {
+  const res = await fetch('/api/refine-idea', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload),
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(await errorMessage(res, `Spec refinement failed (${res.status})`));
+  }
+  const data = await res.json();
+  return { content: data.content || 'Refinement complete.', model: data.model };
+}
+
+export interface ArchitectChatPayload {
+  messages: Array<{ role: string; content: string }>;
+  role: string;
+  currentIdeaContext: IdeaItem | null;
+  model: string;
+}
+
+export async function sendArchitectChat(
+  payload: ArchitectChatPayload,
+  signal?: AbortSignal
+): Promise<{ reply: string; model?: string }> {
+  const res = await fetch('/api/chat', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload),
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(await errorMessage(res, `Chat request failed (${res.status})`));
+  }
+  const data = await res.json();
+  return { reply: data.reply || 'No response generated.', model: data.model };
 }
 
 export function normalizeImportedIdea(raw: any, index: number): IdeaItem {

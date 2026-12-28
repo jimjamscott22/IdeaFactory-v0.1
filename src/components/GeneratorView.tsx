@@ -39,9 +39,13 @@ import { DEFAULT_GEMINI_MODEL, GENERATOR_MODEL_OPTIONS } from '../lib/models';
 import { formatIdeaAsMarkdown, formatIdeaAsGitHubIssue, downloadFile } from '../utils/export';
 import { SaveToDriveModal } from './SaveToDriveModal';
 
+import type { GenerateSpecPayload } from '../lib/ideasApi';
+
 interface GeneratorViewProps {
   currentIdea: IdeaItem | null;
-  setCurrentIdea: (idea: IdeaItem) => void;
+  isGenerating: boolean;
+  errorMsg: string;
+  onGenerateSpec: (payload: GenerateSpecPayload) => void;
   onOpenInRefiner: (idea: IdeaItem) => void;
   onOpenInChat: (idea: IdeaItem) => void;
   onToggleBookmark: (idea: IdeaItem) => void;
@@ -73,7 +77,9 @@ const GAMES_AND_EVERYDAY_CONSTRAINTS = [
 
 export const GeneratorView: React.FC<GeneratorViewProps> = ({
   currentIdea,
-  setCurrentIdea,
+  isGenerating,
+  errorMsg,
+  onGenerateSpec,
   onOpenInRefiner,
   onOpenInChat,
   onToggleBookmark,
@@ -91,8 +97,6 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
     'Write-Ahead Log (WAL) crash durability',
   ]);
   const [selectedModel, setSelectedModel] = useState<string>(DEFAULT_GEMINI_MODEL);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
   const [activeTab, setActiveTab] = useState<'overview' | 'flow' | 'challenges' | 'roadmap' | 'interview'>('overview');
   const [copiedStatus, setCopiedStatus] = useState('');
   const [showDriveModal, setShowDriveModal] = useState(false);
@@ -122,15 +126,12 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
     );
   };
 
-  const handleGenerate = async (presetSeed?: {
+  const handleGenerate = (presetSeed?: {
     lang: ProgrammingLanguage;
     comp: ComplexityLevel;
     dom: DomainCategory;
     prompt: string;
   }) => {
-    setIsGenerating(true);
-    setErrorMsg('');
-
     const lang = presetSeed ? presetSeed.lang : selectedLanguage;
     const comp = presetSeed ? presetSeed.comp : selectedComplexity;
     const dom = presetSeed ? presetSeed.dom : selectedDomain;
@@ -149,34 +150,14 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
       setSelectedConstraints(effectiveConstraints);
     }
 
-    try {
-      const res = await fetch('/api/generate-idea', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          language: lang,
-          complexity: comp,
-          domain: dom,
-          customPrompt: pmt,
-          constraints: effectiveConstraints,
-          model: selectedModel,
-        }),
-      });
-
-      if (!res.ok) {
-        throw new Error(`Generation failed with status ${res.status}`);
-      }
-
-      const data = await res.json();
-      if (data.idea) {
-        setCurrentIdea(data.idea);
-      }
-    } catch (err: any) {
-      console.error('Error generating idea:', err);
-      setErrorMsg(err.message || 'Failed to generate idea. Please try again.');
-    } finally {
-      setIsGenerating(false);
-    }
+    onGenerateSpec({
+      language: lang,
+      complexity: comp,
+      domain: dom,
+      customPrompt: pmt,
+      constraints: effectiveConstraints,
+      model: selectedModel,
+    });
   };
 
   const handleCopyMarkdown = () => {
@@ -461,18 +442,47 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
               )}
             </button>
             {errorMsg && (
-              <p className="mt-2 text-xs text-rose-400 flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
-                <span>{errorMsg}</span>
-              </p>
+              <div
+                role="alert"
+                className="mt-2.5 text-xs text-rose-300 bg-rose-950/35 border border-rose-500/30 rounded-lg px-3 py-2 flex items-start justify-between gap-2"
+              >
+                <span className="flex items-start gap-1.5 leading-relaxed">
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-400 flex-shrink-0 mt-0.5" />
+                  <span>{errorMsg}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleGenerate()}
+                  className="inline-flex items-center gap-1 text-rose-200 hover:text-white underline shrink-0"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Retry
+                </button>
+              </div>
             )}
           </div>
         </div>
 
         {/* Right Column: Generated Specification Blueprint */}
-        <div className="lg:col-span-7 bg-slate-900/70 border border-slate-800 rounded-2xl p-6 shadow-sm min-h-[640px] flex flex-col justify-between">
+        <div
+          aria-busy={isGenerating}
+          className="lg:col-span-7 bg-slate-900/70 border border-slate-800 rounded-2xl p-6 shadow-sm min-h-[640px] flex flex-col justify-between"
+        >
+          {isGenerating && (
+            <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-emerald-950/30 border border-emerald-500/25 flex items-center justify-between gap-3 text-xs text-emerald-200">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-3.5 h-3.5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin shrink-0" />
+                <span className="truncate">
+                  Generating new {selectedLanguage} · {selectedDomain} specification…
+                </span>
+              </div>
+              <span className="text-[11px] font-mono text-emerald-400/90 shrink-0">
+                {selectedModel}
+              </span>
+            </div>
+          )}
           {currentIdea ? (
-            <div className="space-y-6">
+            <div className={`space-y-6 transition-opacity duration-200 ${isGenerating ? 'opacity-55' : 'opacity-100'}`}>
               {/* Card Header & Unboxed Metadata per Zero-Pill Rules */}
               <div className="space-y-3 pb-5 border-b border-slate-800">
                 <div className="flex flex-wrap items-center justify-between gap-2">
