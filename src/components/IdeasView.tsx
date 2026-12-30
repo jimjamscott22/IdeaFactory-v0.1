@@ -219,7 +219,7 @@ export const IdeasView: React.FC<IdeasViewProps> = ({
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-100">Quick Idea Generator</h1>
           <p className="mt-1 text-sm text-slate-400 max-w-2xl">
-            Pick a language, domain (systems, games, or everyday apps), and custom batch size to generate fresh project ideas. Save favorites or expand any into a full specification.
+            Pick a language, domain (dev tools, web apps, everyday utilities, or games), and custom batch size to generate fresh project ideas. Save favorites or expand any into a full spec.
           </p>
         </div>
         <label className="flex items-center gap-1 text-[11px] font-mono text-slate-400">
@@ -307,8 +307,8 @@ export const IdeasView: React.FC<IdeasViewProps> = ({
               >
                 {[
                   { id: 'all' as const, label: 'All Domains' },
-                  { id: 'games_everyday' as const, label: 'Games & Everyday Apps' },
-                  { id: 'systems' as const, label: 'Systems & Engineering' },
+                  { id: 'dev_tools' as const, label: 'Dev Tools & Web Apps' },
+                  { id: 'everyday_games' as const, label: 'Everyday Apps & Games' },
                 ].map((tab) => {
                   const active = domainGroupFilter === tab.id;
                   return (

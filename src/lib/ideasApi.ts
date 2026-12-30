@@ -162,7 +162,7 @@ export function normalizeImportedIdea(raw: any, index: number): IdeaItem {
 
   const title = String(raw.title || `Imported Concept ${index + 1}`).trim();
   const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `idea-imported-${Date.now()}-${index}`;
-  const language = raw.language || 'Rust';
+  const language = raw.language || 'TypeScript';
   const domain = raw.domain || 'CLI & DevTools';
   const complexity = raw.complexity || 'Intermediate';
 
@@ -173,20 +173,20 @@ export function normalizeImportedIdea(raw: any, index: number): IdeaItem {
     language,
     domain,
     complexity,
-    estimatedHours: typeof raw.estimatedHours === 'string' && raw.estimatedHours.trim() ? raw.estimatedHours.trim() : '25-40 hours',
+    estimatedHours: typeof raw.estimatedHours === 'string' && raw.estimatedHours.trim() ? raw.estimatedHours.trim() : '20-35 hours',
     problemStatement: typeof raw.problemStatement === 'string' && raw.problemStatement.trim() ? raw.problemStatement.trim() : title,
-    coreArchitecture: typeof raw.coreArchitecture === 'string' && raw.coreArchitecture.trim() ? raw.coreArchitecture.trim() : 'Architecture breakdown in progress.',
+    coreArchitecture: typeof raw.coreArchitecture === 'string' && raw.coreArchitecture.trim() ? raw.coreArchitecture.trim() : 'Design breakdown in progress.',
     techStack: {
       language: raw.techStack?.language || language,
       framework: raw.techStack?.framework,
       database: raw.techStack?.database,
-      protocols: Array.isArray(raw.techStack?.protocols) ? raw.techStack.protocols : ['HTTP/REST'],
+      protocols: Array.isArray(raw.techStack?.protocols) ? raw.techStack.protocols : ['REST / JSON'],
       libraries: Array.isArray(raw.techStack?.libraries) ? raw.techStack.libraries : [],
     },
     architectureFlow: Array.isArray(raw.architectureFlow) ? raw.architectureFlow : [],
     keyChallenges: Array.isArray(raw.keyChallenges)
       ? raw.keyChallenges.map((c: any) => ({
-          title: String(c?.title || 'System Challenge'),
+          title: String(c?.title || 'Key Challenge'),
           description: String(c?.description || ''),
           solutionHint: String(c?.solutionHint || ''),
         }))

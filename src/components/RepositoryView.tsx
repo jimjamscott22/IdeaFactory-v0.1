@@ -126,18 +126,18 @@ export const RepositoryView: React.FC<RepositoryViewProps> = ({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-800">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-indigo-400 mb-1.5 uppercase tracking-wider">
-            <span>The Repository</span>
+            <span>Saved Ideas</span>
             <span>·</span>
-            <span>Relational Catalog</span>
+            <span>Project Catalog</span>
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-100 flex items-center gap-2">
-            <span>Project Repository</span>
+            <span>Saved Project Ideas</span>
             <span className="text-xs font-mono font-normal text-slate-500 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded-full">
               {filteredIdeas.length} {filteredIdeas.length === 1 ? 'idea' : 'ideas'}
             </span>
           </h1>
           <p className="mt-1 text-sm text-slate-400 max-w-2xl">
-            A persistent, searchable catalog of software development concepts. Query by language, domain, complexity, or custom architecture tags.
+            Browse, search, and organize your saved app and developer-tool concepts by language, domain, scope, or tags.
           </p>
         </div>
 
@@ -205,7 +205,7 @@ export const RepositoryView: React.FC<RepositoryViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search concepts by title, technology, domain, or tags (e.g. Raft, WAL, eBPF)..."
+              placeholder="Search concepts by title, technology, domain, or tags (e.g. CLI, OpenAPI, PWA, Godot)..."
               className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-indigo-400"
             />
           </div>
@@ -369,10 +369,10 @@ export const RepositoryView: React.FC<RepositoryViewProps> = ({
                 {/* Subsystem Flow Sneak Peek */}
                 <div className="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/80 text-[11px] font-mono text-slate-400 space-y-1">
                   <span className="text-slate-400 text-[10px] uppercase block tracking-wider font-sans">
-                    Architecture Highlights:
+                    Design Highlights:
                   </span>
                   <p className="text-slate-300 line-clamp-2 leading-relaxed">
-                    {idea.coreArchitecture || 'Draft idea. Open it and expand it to generate the architecture.'}
+                    {idea.coreArchitecture || 'Draft idea. Open it and expand it to generate the full project plan.'}
                   </p>
                 </div>
 

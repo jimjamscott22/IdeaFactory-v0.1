@@ -23,8 +23,9 @@ describe('requestActivity helpers', () => {
 
   it('returns contextual turn hints for modes and roles', () => {
     expect(getTurnHints('generate-ideas').length).toBeGreaterThan(2);
-    expect(getTurnHints('refine-spec', 'sql_schema')[0]).toMatch(/relational/i);
-    expect(getTurnHints('chat-reply', 'code_reviewer')[0]).toMatch(/race|audit/i);
+    expect(getTurnHints('refine-spec', 'sql_schema')[0]).toMatch(/model|entities/i);
+    expect(getTurnHints('chat-reply', 'code_reviewer')[0]).toMatch(/bugs|audit/i);
+    expect(getTurnHints('chat-reply', 'product_strategist')[0]).toMatch(/scope|value/i);
     expect(getTurnHints('refine-spec', 'unknown_mode')).toEqual(getTurnHints('refine-spec'));
   });
 

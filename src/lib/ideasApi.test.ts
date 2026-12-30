@@ -57,25 +57,25 @@ describe('saveDraft', () => {
 
 describe('expandToSpec', () => {
   const source = {
-    title: 'Tiny KV',
-    pitch: 'A tiny key-value store.',
+    title: 'Tiny Mock Server',
+    pitch: 'A lightweight local API mock server.',
     language: 'Go' as const,
-    domain: 'Database Engines' as const,
+    domain: 'APIs & Integrations' as const,
     complexity: 'Advanced' as const,
     goal: 'Learning' as const,
   };
 
   it('calls /api/generate-idea with the expand prompt and returns the idea', async () => {
-    const idea = { id: 'idea-1', title: 'Tiny KV' } as IdeaItem;
+    const idea = { id: 'idea-1', title: 'Tiny Mock Server' } as IdeaItem;
     const fn = mockFetch(json(200, { idea }));
     await expect(expandToSpec(source, 'gemini-helium')).resolves.toEqual(idea);
     expect(fn.mock.calls[0][0]).toBe('/api/generate-idea');
     expect(sentBody(fn)).toEqual({
       language: 'Go',
       complexity: 'Advanced',
-      domain: 'Database Engines',
-      sourceTitle: 'Tiny KV',
-      sourcePitch: 'A tiny key-value store.',
+      domain: 'APIs & Integrations',
+      sourceTitle: 'Tiny Mock Server',
+      sourcePitch: 'A lightweight local API mock server.',
       customPrompt: buildExpandPrompt(source),
       constraints: [],
       model: 'gemini-helium',
@@ -89,6 +89,9 @@ describe('expandToSpec', () => {
 
   it('persists the demo-mode expanded idea in the server repository and keeps sketch title/pitch', async () => {
     vi.unstubAllGlobals();
+    vi.resetModules();
+    vi.stubEnv('GEMINI_API_KEY', '');
+    vi.stubEnv('LLM_PROVIDER', '');
     const { app } = await import('../../server');
     const server = app.listen(0);
     try {
@@ -111,16 +114,17 @@ describe('expandToSpec', () => {
       expect(genRes.status).toBe(200);
       const genData = await genRes.json();
       expect(genData.isMock).toBe(true);
-      expect(genData.idea.title).toBe('Tiny KV');
-      expect(genData.idea.tagline).toBe('A tiny key-value store.');
+      expect(genData.idea.title).toBe('Tiny Mock Server');
+      expect(genData.idea.tagline).toBe('A lightweight local API mock server.');
 
       const listRes = await fetch(`${base}/api/ideas`);
       const listData = await listRes.json();
-      expect(listData.ideas.some((item: IdeaItem) => item.id === genData.idea.id && item.title === 'Tiny KV')).toBe(
-        true
-      );
+      expect(
+        listData.ideas.some((item: IdeaItem) => item.id === genData.idea.id && item.title === 'Tiny Mock Server')
+      ).toBe(true);
     } finally {
       server.close();
+      vi.unstubAllEnvs();
     }
   });
 });
@@ -154,12 +158,12 @@ describe('validateAndParseCatalogJson', () => {
     const sample = [
       {
         id: 'idea-custom-1',
-        title: 'Distributed Log Engine',
-        language: 'Rust',
-        domain: 'Distributed Systems',
+        title: 'Webhook Replay Workbench',
+        language: 'TypeScript',
+        domain: 'APIs & Integrations',
         complexity: 'Advanced',
-        problemStatement: 'Solving distributed consensus.',
-        mvpPhases: [{ phase: '1', name: 'WAL', duration: '1w', goals: [], deliverables: [] }],
+        problemStatement: 'Inspecting and replaying local webhook payloads reliably.',
+        mvpPhases: [{ phase: '1', name: 'Capture', duration: '1w', goals: [], deliverables: [] }],
       },
       {
         id: 'draft-custom-2',
@@ -171,7 +175,7 @@ describe('validateAndParseCatalogJson', () => {
     ];
 
     const existing = [
-      { id: 'idea-custom-1', title: 'Distributed Log Engine' } as IdeaItem,
+      { id: 'idea-custom-1', title: 'Webhook Replay Workbench' } as IdeaItem,
     ];
 
     const res = validateAndParseCatalogJson(JSON.stringify(sample), existing);
@@ -179,7 +183,7 @@ describe('validateAndParseCatalogJson', () => {
     expect(res.parsedIdeas.length).toBe(2);
     expect(res.fullSpecsCount).toBe(1);
     expect(res.draftsCount).toBe(1);
-    expect(res.languages).toContain('Rust');
+    expect(res.languages).toContain('TypeScript');
     expect(res.languages).toContain('Go');
     expect(res.duplicateCount).toBe(1);
     expect(res.parsedIdeas[0].id).toBe('idea-custom-1');

@@ -76,41 +76,41 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
 
   const rolesConfig: { id: ChatRole; label: string; desc: string; icon: React.ReactNode }[] = [
     {
-      id: 'system_architect',
-      label: 'Systems Architect',
-      desc: 'Distributed systems, protocols & performance tradeoffs',
+      id: 'product_strategist',
+      label: 'Product & UX Strategist',
+      desc: 'Scope MVPs, user workflows, and standout product hooks',
       icon: <Layers className="w-3.5 h-3.5 text-amber-400" />,
     },
     {
-      id: 'principal_engineer',
-      label: 'Principal Engineer',
-      desc: 'Idiomatic code, low-level memory, zero-alloc fast paths',
+      id: 'tech_lead',
+      label: 'Tech Lead & Builder',
+      desc: 'Clean architecture, APIs, CLI ergonomics, and starter code',
       icon: <Terminal className="w-3.5 h-3.5 text-emerald-400" />,
     },
     {
       id: 'code_reviewer',
-      label: 'Code Reviewer',
-      desc: 'Concurreny race conditions, memory leaks & security audit',
+      label: 'Code & Edge-Case Reviewer',
+      desc: 'Spot state bugs, UX pitfalls, security issues, and test gaps',
       icon: <Shield className="w-3.5 h-3.5 text-rose-400" />,
     },
     {
-      id: 'interview_coach',
-      label: 'Interview Coach',
-      desc: 'Staff systems engineering interview Q&A and defense',
+      id: 'launch_coach',
+      label: 'Portfolio & Launch Coach',
+      desc: 'Demo scripts, README polish, and interview talking points',
       icon: <HelpCircle className="w-3.5 h-3.5 text-purple-400" />,
     },
   ];
 
   const suggestedPrompts = [
     currentIdeaContext
-      ? `How do we handle crash recovery in ${currentIdeaContext.title}?`
-      : 'Explain how to design an append-only Write-Ahead Log in Rust.',
+      ? `How should I scope a weekend MVP for ${currentIdeaContext.title}?`
+      : 'How should I design a CLI tool with great defaults and clear help output?',
     currentIdeaContext
-      ? `Write the core ${currentIdeaContext.language} trait/interface for this.`
-      : 'What are the main edge cases in distributed Raft leader election?',
+      ? `Sketch the core ${currentIdeaContext.language} module structure for this project.`
+      : 'What is a clean local-first storage setup for a web or desktop utility?',
     currentIdeaContext
-      ? `What would a Staff engineer ask me about this in an interview?`
-      : 'Compare LSM-Tree vs B+Tree write amplification tradeoffs.',
+      ? `What edge cases or UX traps should I watch out for in this build?`
+      : 'Help me narrow down a dev tool idea I can realistically ship in two weeks.',
   ];
 
   return (
@@ -119,15 +119,15 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-800">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-purple-400 mb-1.5 uppercase tracking-wider">
-            <span>Conversational Intelligence</span>
+            <span>Co-Builder Workspace</span>
             <span>·</span>
             <span>{DEFAULT_GEMINI_DISPLAY_NAME} Assistant</span>
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-100 flex items-center gap-2.5">
-            <span>AI Architect & Co-Founder Chat</span>
+            <span>AI Co-Builder Chat</span>
           </h1>
           <p className="mt-1 text-sm text-slate-400 max-w-2xl">
-            A dedicated multi-turn engineering conversational agent. Discuss systems trade-offs, draft structs and interfaces, stress-test concurrency, and rehearse architectural interviews.
+            Brainstorm features, narrow MVP scope, design clean APIs and UI flows, draft starter code, and polish your launch or portfolio story.
           </p>
         </div>
 
@@ -261,7 +261,7 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
                         ? 'You'
                         : isError
                           ? 'Model request failed'
-                          : `AI Architect (${msg.modelUsed || selectedModel})`}
+                          : `Co-Builder (${msg.modelUsed || selectedModel})`}
                     </span>
                     <span>{msg.timestamp}</span>
                   </div>
@@ -321,7 +321,7 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
               </div>
               <div className="bg-slate-950/90 border border-slate-800 rounded-2xl rounded-tl-sm p-4 text-slate-400 flex items-center gap-2">
                 <div className="w-3.5 h-3.5 border-2 border-purple-400 border-t-transparent rounded-full animate-spin" />
-                <span className="font-mono text-xs">Architect is reasoning...</span>
+                <span className="font-mono text-xs">Co-Builder is thinking...</span>
               </div>
             </div>
           )}
@@ -356,7 +356,7 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
               type="text"
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
-              placeholder="Ask the AI Architect about memory models, race conditions, schema design, or code snippets..."
+              placeholder="Ask about MVP scope, CLI/UI design, data models, edge cases, or starter code..."
               className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-purple-400"
             />
             <button

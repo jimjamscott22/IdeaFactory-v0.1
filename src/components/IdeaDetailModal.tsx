@@ -166,7 +166,7 @@ export const IdeaDetailModal: React.FC<IdeaDetailModalProps> = ({
 
                 <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Core Architecture Design
+                    Core Design &amp; Structure
                   </h3>
                   <p className="text-slate-300 leading-relaxed text-xs">{idea.coreArchitecture}</p>
                 </div>
@@ -175,7 +175,7 @@ export const IdeaDetailModal: React.FC<IdeaDetailModalProps> = ({
               {/* Section 2: Tech Stack */}
               <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Technical Stack & Crates / Libraries
+                  Recommended Tech Stack &amp; Libraries
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]">
                   <div className="p-2 rounded bg-slate-900 border border-slate-800">
@@ -187,7 +187,7 @@ export const IdeaDetailModal: React.FC<IdeaDetailModalProps> = ({
                     <span className="text-cyan-300">{idea.techStack.framework || 'Standard Library'}</span>
                   </div>
                   <div className="p-2 rounded bg-slate-900 border border-slate-800">
-                    <span className="text-slate-500 block text-[10px]">Protocols</span>
+                    <span className="text-slate-500 block text-[10px]">APIs &amp; Formats</span>
                     <span className="text-indigo-300 truncate block">{idea.techStack.protocols.join(', ')}</span>
                   </div>
                   <div className="p-2 rounded bg-slate-900 border border-slate-800">
@@ -197,10 +197,10 @@ export const IdeaDetailModal: React.FC<IdeaDetailModalProps> = ({
                 </div>
               </div>
 
-              {/* Section 3: Subsystem Flow */}
+              {/* Section 3: App Flow */}
               <div className="space-y-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Execution Lifecycle / Data Flow
+                  End-to-End App &amp; Data Flow
                 </h3>
                 <div className="space-y-1.5">
                   {idea.architectureFlow.map((step, idx) => (
@@ -265,7 +265,7 @@ export const IdeaDetailModal: React.FC<IdeaDetailModalProps> = ({
               {/* Section 6: Interview talking points */}
               <div className="space-y-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Technical Interview Talking Points
+                  Portfolio &amp; Showcase Talking Points
                 </h3>
                 <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1.5">
                   {idea.interviewTalkingPoints.map((pt, idx) => (
@@ -291,7 +291,7 @@ export const IdeaDetailModal: React.FC<IdeaDetailModalProps> = ({
               className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium border border-slate-700 flex items-center gap-1.5 transition-colors"
             >
               <FileCode2 className="w-3.5 h-3.5 text-cyan-400" />
-              <span>Open in Spec Refiner</span>
+              <span>Open in Refiner</span>
             </button>
             <button
               onClick={() => {
@@ -301,7 +301,7 @@ export const IdeaDetailModal: React.FC<IdeaDetailModalProps> = ({
               className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium border border-slate-700 flex items-center gap-1.5 transition-colors"
             >
               <MessageSquareCode className="w-3.5 h-3.5 text-purple-400" />
-              <span>Discuss in AI Chat</span>
+              <span>Discuss in Co-Builder Chat</span>
             </button>
           </div>
 

@@ -121,35 +121,66 @@ export const ProjectTimelineView: React.FC<ProjectTimelineViewProps> = ({
   // Empty state: no ideas at all
   if (!selectedIdea) {
     return (
-      <div className="p-8 rounded-2xl bg-slate-900/70 border border-slate-800 text-center space-y-4">
-        <div className="w-12 h-12 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center mx-auto text-amber-400">
-          <CalendarRange className="w-6 h-6" />
-        </div>
-        <div className="space-y-1 max-w-md mx-auto">
-          <h3 className="text-base font-semibold text-slate-100">No Specification Selected</h3>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Generate or select a project specification to visualize its phased implementation roadmap and track milestone deliverables.
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <div className="pb-6 border-b border-slate-800">
+          <div className="flex items-center gap-2 text-xs font-mono text-amber-400 mb-1.5 uppercase tracking-wider">
+            <span>Execution Planner</span>
+            <span>·</span>
+            <span>Milestones &amp; Deliverables</span>
+          </div>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-100">
+            Project Roadmap
+          </h1>
+          <p className="mt-1 text-sm text-slate-400 max-w-2xl">
+            Turn any generated project spec into an interactive phase-by-phase build schedule and track milestones as you ship.
           </p>
         </div>
-        {onNavigateTab && (
-          <div className="flex items-center justify-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => onNavigateTab('generator')}
-              className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-            >
-              <FileCode2 className="w-3.5 h-3.5" />
-              <span>Open Spec Generator</span>
-            </button>
+
+        <div className="p-8 rounded-2xl bg-slate-900/70 border border-slate-800 text-center space-y-4">
+          <div className="w-12 h-12 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center mx-auto text-amber-400">
+            <CalendarRange className="w-6 h-6" />
           </div>
-        )}
+          <div className="space-y-1 max-w-md mx-auto">
+            <h3 className="text-base font-semibold text-slate-100">No Specification Selected</h3>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Generate or select a project specification to visualize its phased build roadmap and track milestone deliverables.
+            </p>
+          </div>
+          {onNavigateTab && (
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => onNavigateTab('generator')}
+                className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              >
+                <FileCode2 className="w-3.5 h-3.5" />
+                <span>Open Spec Builder</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Timeline Control Bar */}
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div className="pb-6 border-b border-slate-800">
+        <div className="flex items-center gap-2 text-xs font-mono text-amber-400 mb-1.5 uppercase tracking-wider">
+          <span>Execution Planner</span>
+          <span>·</span>
+          <span>Milestones &amp; Deliverables</span>
+        </div>
+        <h1 className="text-3xl font-bold tracking-tight text-slate-100">
+          Project Roadmap
+        </h1>
+        <p className="mt-1 text-sm text-slate-400 max-w-2xl">
+          Visualize any project specification as a phased build timeline, check off completed deliverables, and export your milestone plan to Markdown or Google Drive.
+        </p>
+      </div>
+
+      <div className="space-y-6">
+        {/* Timeline Control Bar */}
       <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/70 border border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 min-w-0 flex-1">
           <div className="min-w-0 sm:max-w-sm w-full">
@@ -645,7 +676,7 @@ export const ProjectTimelineView: React.FC<ProjectTimelineViewProps> = ({
                   <div className="pt-4 border-t border-slate-800 space-y-2.5">
                     <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                       <Target className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Phase Engineering Goals</span>
+                      <span>Phase Build Goals</span>
                     </h4>
                     <ul className="space-y-1.5">
                       {activePhase.goals.map((goal, idx) => (
@@ -705,7 +736,7 @@ export const ProjectTimelineView: React.FC<ProjectTimelineViewProps> = ({
                   <div className="space-y-2.5">
                     <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                       <GitBranch className="w-3.5 h-3.5 text-cyan-400" />
-                      <span>System Architecture Flow</span>
+                      <span>App &amp; Data Flow</span>
                     </h4>
                     <ol className="space-y-2">
                       {selectedIdea.architectureFlow.map((step, idx) => (
@@ -727,7 +758,7 @@ export const ProjectTimelineView: React.FC<ProjectTimelineViewProps> = ({
                   <div className="pt-4 border-t border-slate-800 space-y-3">
                     <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                       <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Key Technical Risks</span>
+                      <span>Key Pitfalls to Watch</span>
                     </h4>
                     <div className="divide-y divide-slate-800/80">
                       {selectedIdea.keyChallenges.slice(0, 3).map((challenge, idx) => (
@@ -764,6 +795,7 @@ export const ProjectTimelineView: React.FC<ProjectTimelineViewProps> = ({
           onAuthChange={onAuthChange}
         />
       )}
+      </div>
     </div>
   );
 };

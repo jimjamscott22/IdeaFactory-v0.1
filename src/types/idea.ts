@@ -1,47 +1,42 @@
-export type ComplexityLevel = 'Beginner' | 'Intermediate' | 'Advanced' | 'Staff / Distributed';
+export type ComplexityLevel = 'Beginner' | 'Intermediate' | 'Advanced' | 'Production';
 
 export type DomainCategory =
   | 'CLI & DevTools'
-  | 'Distributed Systems'
-  | 'Compilers & Interpreters'
-  | 'Networking Protocols'
-  | 'AI Agents & MCP'
-  | 'Database Engines'
-  | 'Security & Cryptography'
-  | 'Real-Time & Streaming'
-  | 'Systems & OS / eBPF'
-  | 'Full-Stack Architecture'
-  | '2D & Indie Games'
-  | 'Multiplayer & Board Games'
+  | 'Web Apps & SaaS'
+  | 'APIs & Integrations'
+  | 'AI Tools & Workflows'
+  | 'Data & Visualization'
+  | 'Real-Time & Collaborative Apps'
+  | 'Browser Extensions & Plugins'
+  | 'Automation & Scripting'
   | 'Everyday Productivity & Utilities'
   | 'Personal Finance & Budgeting'
   | 'Health, Fitness & Habit Apps'
   | 'Creative, Audio & Media Tools'
   | 'Education & Study Helpers'
+  | '2D & Indie Games'
+  | 'Multiplayer & Board Games'
   | 'Home Automation & IoT';
 
-export type DomainGroupId = 'systems' | 'games_everyday';
+export type DomainGroupId = 'dev_tools' | 'everyday_games';
 
 export type ProgrammingLanguage =
-  | 'Rust'
-  | 'Go'
-  | 'Python'
   | 'TypeScript'
+  | 'Python'
   | 'JavaScript'
-  | 'C++'
+  | 'Go'
+  | 'Swift'
+  | 'Kotlin'
   | 'C#'
   | 'Java'
-  | 'C'
-  | 'Zig'
-  | 'Elixir'
-  | 'Kotlin'
-  | 'Swift'
-  | 'Haskell'
+  | 'Rust'
   | 'Ruby'
   | 'PHP'
   | 'Dart'
+  | 'Elixir'
   | 'Lua'
   | 'GDScript'
+  | 'C++'
   | 'Any Language';
 
 export type ProjectGoal = 'Learning' | 'Portfolio' | 'Interview Prep' | 'Real-World Tool';
@@ -96,10 +91,10 @@ export interface TechnicalChallenge {
 }
 
 export type ChatRole =
-  | 'system_architect'
-  | 'principal_engineer'
+  | 'product_strategist'
+  | 'tech_lead'
   | 'code_reviewer'
-  | 'interview_coach';
+  | 'launch_coach';
 
 export interface IdeaItem {
   id: string;
@@ -141,13 +136,6 @@ export interface ChatMessage {
   isError?: boolean;
 }
 
-export interface McpToolCall {
-  tool: string;
-  params: Record<string, any>;
-  result?: any;
-  executedAt: string;
-}
-
 export type CatalogImportMode = 'merge' | 'append' | 'replace';
 
 export interface CatalogImportPayload {
@@ -174,4 +162,3 @@ export interface CatalogValidationSummary {
   languages: string[];
   duplicateCount: number;
 }
-

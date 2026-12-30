@@ -1,6 +1,6 @@
 import type { ActiveTab } from '../components/Navbar';
 
-export type RequestTab = Exclude<ActiveTab, 'architecture'>;
+export type RequestTab = Exclude<ActiveTab, 'roadmap'>;
 
 export type RequestKind =
   | 'generate-ideas'
@@ -36,96 +36,96 @@ const DEFAULT_HINTS_BY_KIND: Record<RequestKind, string[]> = {
     'Polishing pitches and estimates…',
   ],
   'generate-spec': [
-    'Synthesizing system architecture…',
-    'Mapping execution data flow…',
-    'Identifying technical hurdles…',
+    'Drafting app architecture and stack…',
+    'Mapping core user and data flow…',
+    'Identifying edge cases and pitfalls…',
     'Assembling phased MVP roadmap…',
   ],
   'expand-sketch': [
     'Expanding sketch into full blueprint…',
-    'Designing core subsystems…',
+    'Designing core modules and workflows…',
     'Structuring milestones and challenges…',
-    'Finalizing technical specification…',
+    'Finalizing project specification…',
   ],
   'expand-draft': [
     'Expanding saved draft into full spec…',
     'Mapping components and trade-offs…',
     'Building implementation phases…',
-    'Finalizing architecture notes…',
+    'Finalizing project plan…',
   ],
   'refine-spec': [
-    'Inspecting target architecture…',
-    'Deep-diving into subsystem details…',
-    'Reviewing edge cases and invariants…',
-    'Formatting engineering output…',
+    'Inspecting target project spec…',
+    'Deep-diving into workflow details…',
+    'Checking edge cases and ergonomics…',
+    'Formatting actionable output…',
   ],
   'chat-reply': [
-    'Reasoning through trade-offs…',
-    'Evaluating architecture constraints…',
-    'Drafting engineering response…',
-    'Refining technical details…',
+    'Weighing product and technical trade-offs…',
+    'Reviewing your project context…',
+    'Drafting practical recommendations…',
+    'Polishing code and workflow details…',
   ],
 };
 
 const REFINER_MODE_HINTS: Record<string, string[]> = {
   starter_code: [
-    'Reviewing core project abstractions…',
-    'Drafting idiomatic starter code…',
-    'Structuring main runtime loop…',
-    'Checking types and interfaces…',
+    'Reviewing core project modules…',
+    'Drafting idiomatic starter scaffold…',
+    'Structuring entry point and types…',
+    'Checking setup instructions…',
   ],
   sql_schema: [
-    'Modeling relational entities…',
-    'Defining constraints and indexes…',
-    'Checking migration safety…',
-    'Formatting PostgreSQL DDL…',
+    'Modeling app entities and state…',
+    'Choosing storage tables and types…',
+    'Defining validation and indexes…',
+    'Formatting data model blueprint…',
   ],
   pitfalls_edge_cases: [
-    'Scanning for concurrency hazards…',
-    'Evaluating crash and recovery modes…',
-    'Checking backpressure and leaks…',
-    'Compiling failure mitigation notes…',
+    'Scanning for tricky user flows…',
+    'Checking state and error-handling gaps…',
+    'Evaluating offline and integration edge cases…',
+    'Compiling practical mitigation fixes…',
   ],
   implementation_roadmap: [
-    'Breaking down engineering milestones…',
-    'Sequencing dependencies by week…',
-    'Defining acceptance test targets…',
-    'Finalizing day-by-day plan…',
+    'Breaking down build milestones…',
+    'Sequencing MVP features by week…',
+    'Defining test and demo checklists…',
+    'Finalizing step-by-step build plan…',
   ],
   interview_defense: [
-    'Framing architecture pitch…',
-    'Anticipating Staff-level follow-ups…',
-    'Sharpening trade-off justifications…',
-    'Polishing interview Q&A notes…',
+    'Framing project elevator pitch…',
+    'Drafting README and live demo flow…',
+    'Sharpening design trade-off answers…',
+    'Polishing showcase talking points…',
   ],
   custom_query: [
-    'Analyzing your architecture inquiry…',
+    'Analyzing your project question…',
     'Checking project context and stack…',
-    'Working through edge cases…',
-    'Formatting technical breakdown…',
+    'Working through practical trade-offs…',
+    'Formatting actionable breakdown…',
   ],
 };
 
 const CHAT_ROLE_HINTS: Record<string, string[]> = {
-  system_architect: [
-    'Weighing system trade-offs…',
-    'Tracing protocol and latency bounds…',
-    'Drafting architectural guidance…',
+  product_strategist: [
+    'Sharpening MVP scope and value…',
+    'Evaluating user workflows and UX…',
+    'Drafting product recommendations…',
   ],
-  principal_engineer: [
-    'Inspecting low-level implementation details…',
-    'Evaluating memory and hot-path costs…',
-    'Drafting idiomatic code guidance…',
+  tech_lead: [
+    'Reviewing stack and module structure…',
+    'Checking API and CLI ergonomics…',
+    'Drafting clean implementation guidance…',
   ],
   code_reviewer: [
-    'Auditing for races and edge cases…',
-    'Checking failure paths and invariants…',
+    'Auditing for bugs and edge cases…',
+    'Checking error handling and accessibility…',
     'Summarizing review findings…',
   ],
-  interview_coach: [
-    'Framing Staff-level interview angle…',
-    'Preparing probing follow-up questions…',
-    'Refining defense talking points…',
+  launch_coach: [
+    'Framing portfolio and demo angle…',
+    'Preparing thoughtful follow-up questions…',
+    'Refining README and pitch points…',
   ],
 };
 

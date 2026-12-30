@@ -4,7 +4,7 @@ import {
   Lightbulb,
   FileCode2,
   Database,
-  Network,
+  CalendarRange,
   MessageSquareCode,
   PlusCircle,
   Terminal,
@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 
-export type ActiveTab = 'ideas' | 'generator' | 'refiner' | 'repository' | 'architecture' | 'chat';
+export type ActiveTab = 'ideas' | 'generator' | 'refiner' | 'repository' | 'roadmap' | 'chat';
 
 interface NavbarProps {
   activeTab: ActiveTab;
@@ -49,28 +49,28 @@ export const Navbar: React.FC<NavbarProps> = ({
     },
     {
       id: 'generator',
-      label: 'Generator',
+      label: 'Spec Builder',
       icon: <Sparkles className="w-4 h-4 text-emerald-400" />,
     },
     {
       id: 'refiner',
-      label: 'Spec Refiner',
+      label: 'Refiner',
       icon: <FileCode2 className="w-4 h-4 text-cyan-400" />,
     },
     {
       id: 'repository',
-      label: 'Repository',
+      label: 'Saved Ideas',
       icon: <Database className="w-4 h-4 text-indigo-400" />,
       count: repositoryCount,
     },
     {
-      id: 'architecture',
-      label: 'Architecture & MCP',
-      icon: <Network className="w-4 h-4 text-amber-400" />,
+      id: 'roadmap',
+      label: 'Roadmap',
+      icon: <CalendarRange className="w-4 h-4 text-amber-400" />,
     },
     {
       id: 'chat',
-      label: 'AI Architect Chat',
+      label: 'Co-Builder Chat',
       icon: <MessageSquareCode className="w-4 h-4 text-purple-400" />,
     },
   ];
@@ -82,7 +82,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Brand Logo & Editorial Title */}
           <div className="flex items-center space-x-3">
             <button
-              onClick={() => setActiveTab('generator')}
+              onClick={() => setActiveTab('ideas')}
               className="flex items-center space-x-2.5 text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded-md"
             >
               <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-inner group-hover:border-emerald-400/50 transition-colors">
@@ -96,7 +96,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </span>
                 </span>
                 <p className="text-[11px] text-slate-400 tracking-normal hidden sm:block">
-                  Software Spec Generator, Refiner & Repository
+                  App &amp; Dev Tools Idea Generator &amp; Planner
                 </p>
               </div>
             </button>

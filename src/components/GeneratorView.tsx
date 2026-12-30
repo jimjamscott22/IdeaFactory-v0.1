@@ -33,9 +33,9 @@ import {
   DOMAIN_GROUPS,
   LANGUAGE_OPTIONS,
   PRIMARY_LANGUAGE_OPTIONS,
-  isGamesOrEverydayDomain,
+  isEverydayOrGameDomain,
 } from '../lib/sketches';
-import { DEFAULT_GEMINI_MODEL, GENERATOR_MODEL_OPTIONS } from '../lib/models';
+import { DEFAULT_GEMINI_DISPLAY_NAME, DEFAULT_GEMINI_MODEL, GENERATOR_MODEL_OPTIONS } from '../lib/models';
 import { formatIdeaAsMarkdown, formatIdeaAsGitHubIssue, downloadFile } from '../utils/export';
 import { SaveToDriveModal } from './SaveToDriveModal';
 
@@ -55,22 +55,22 @@ interface GeneratorViewProps {
   onAuthChange?: (user: User | null, token: string | null) => void;
 }
 
-const SYSTEMS_CONSTRAINTS = [
-  'Zero external dependencies (pure stdlib)',
-  'High throughput (<1ms p99 latency)',
-  'Write-Ahead Log (WAL) crash durability',
-  'Model Context Protocol (MCP) compliant',
-  'Linux io_uring / non-blocking I/O',
-  'Terminal TUI dashboard included',
-  'Lock-free or message-passing concurrency',
+const DEV_TOOLS_CONSTRAINTS = [
+  'Zero-config setup with sensible defaults',
+  'Fast CLI / TUI experience with clear help output',
+  'Interactive web dashboard or live preview',
+  'Plugin or extension API for custom workflows',
+  'Works offline / local-first with file sync',
+  'Git or CI pipeline integration ready',
+  'One-click JSON, CSV, or Markdown export',
 ];
 
-const GAMES_AND_EVERYDAY_CONSTRAINTS = [
+const EVERYDAY_AND_GAMES_CONSTRAINTS = [
   'Offline-first local persistence (SQLite / IndexedDB)',
-  '60fps fixed-timestep game loop & smooth controls',
+  'Smooth 60fps animations & responsive interactions',
   'Keyboard-first shortcuts & accessible UI',
   'One-click JSON / CSV import and backup',
-  'Deterministic daily seeds & replay sharing',
+  'Shareable state, templates, or daily seeds',
   'Mobile-responsive PWA / cross-platform layout',
   'Runs 100% locally with zero paid cloud backend',
 ];
@@ -88,34 +88,34 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
   token,
   onAuthChange,
 }) => {
-  const [selectedLanguage, setSelectedLanguage] = useState<ProgrammingLanguage>('Rust');
-  const [selectedComplexity, setSelectedComplexity] = useState<ComplexityLevel>('Advanced');
-  const [selectedDomain, setSelectedDomain] = useState<DomainCategory>('Distributed Systems');
+  const [selectedLanguage, setSelectedLanguage] = useState<ProgrammingLanguage>('TypeScript');
+  const [selectedComplexity, setSelectedComplexity] = useState<ComplexityLevel>('Intermediate');
+  const [selectedDomain, setSelectedDomain] = useState<DomainCategory>('CLI & DevTools');
   const [showAllLanguages, setShowAllLanguages] = useState(false);
   const [customPrompt, setCustomPrompt] = useState('');
   const [selectedConstraints, setSelectedConstraints] = useState<string[]>([
-    'Write-Ahead Log (WAL) crash durability',
+    'Zero-config setup with sensible defaults',
   ]);
   const [selectedModel, setSelectedModel] = useState<string>(DEFAULT_GEMINI_MODEL);
   const [activeTab, setActiveTab] = useState<'overview' | 'flow' | 'challenges' | 'roadmap' | 'interview'>('overview');
   const [copiedStatus, setCopiedStatus] = useState('');
   const [showDriveModal, setShowDriveModal] = useState(false);
 
-  const isGameOrEveryday = isGamesOrEverydayDomain(selectedDomain);
-  const activeConstraintsList = isGameOrEveryday ? GAMES_AND_EVERYDAY_CONSTRAINTS : SYSTEMS_CONSTRAINTS;
+  const isEverydayOrGame = isEverydayOrGameDomain(selectedDomain);
+  const activeConstraintsList = isEverydayOrGame ? EVERYDAY_AND_GAMES_CONSTRAINTS : DEV_TOOLS_CONSTRAINTS;
   const isSecondaryLanguageSelected = !PRIMARY_LANGUAGE_OPTIONS.includes(selectedLanguage);
   const languagesExpanded = showAllLanguages || isSecondaryLanguageSelected;
   const visibleLanguages = languagesExpanded ? LANGUAGE_OPTIONS : PRIMARY_LANGUAGE_OPTIONS;
 
   const handleDomainChange = (nextDomain: DomainCategory) => {
-    const prevIsGameOrEveryday = isGamesOrEverydayDomain(selectedDomain);
-    const nextIsGameOrEveryday = isGamesOrEverydayDomain(nextDomain);
+    const prevIsEverydayOrGame = isEverydayOrGameDomain(selectedDomain);
+    const nextIsEverydayOrGame = isEverydayOrGameDomain(nextDomain);
     setSelectedDomain(nextDomain);
-    if (prevIsGameOrEveryday !== nextIsGameOrEveryday) {
+    if (prevIsEverydayOrGame !== nextIsEverydayOrGame) {
       setSelectedConstraints(
-        nextIsGameOrEveryday
+        nextIsEverydayOrGame
           ? ['Offline-first local persistence (SQLite / IndexedDB)']
-          : ['Write-Ahead Log (WAL) crash durability']
+          : ['Zero-config setup with sensible defaults']
       );
     }
   };
@@ -137,9 +137,9 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
     const dom = presetSeed ? presetSeed.dom : selectedDomain;
     const pmt = presetSeed ? presetSeed.prompt : customPrompt;
     const effectiveConstraints = presetSeed
-      ? isGamesOrEverydayDomain(dom)
+      ? isEverydayOrGameDomain(dom)
         ? ['Offline-first local persistence (SQLite / IndexedDB)']
-        : ['Write-Ahead Log (WAL) crash durability']
+        : ['Zero-config setup with sensible defaults']
       : selectedConstraints;
 
     if (presetSeed) {
@@ -174,46 +174,46 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-800">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-emerald-400 mb-1.5 uppercase tracking-wider">
-            <span>Intelligence Layer</span>
+            <span>Spec Builder</span>
             <span>·</span>
-            <span>Gemini 3.8 Flash Engine</span>
+            <span>{DEFAULT_GEMINI_DISPLAY_NAME}</span>
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-100">
-            Software Project Generator
+            Project Spec Builder
           </h1>
           <p className="mt-1 text-sm text-slate-400 max-w-2xl">
-            Synthesize authentic software project specifications across systems engineering, games, and everyday apps tailored to your chosen language, domain, and complexity.
+            Generate build-ready specifications for developer tools, web apps, AI workflows, everyday utilities, and indie games tailored to your stack and scope.
           </p>
         </div>
 
         {/* Quick Inspiration Presets */}
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-slate-400 text-xs mr-1 hidden lg:inline">Quick Ingest:</span>
+          <span className="text-slate-400 text-xs mr-1 hidden lg:inline">Quick Start:</span>
           <button
             onClick={() =>
               handleGenerate({
-                lang: 'Go',
-                comp: 'Advanced',
-                dom: 'Distributed Systems',
-                prompt: 'Distributed Raft Consensus KV store with snapshots and gRPC',
+                lang: 'TypeScript',
+                comp: 'Intermediate',
+                dom: 'CLI & DevTools',
+                prompt: 'Interactive CLI that diffs .env files against a typed schema and guides local onboarding',
               })
             }
             className="px-2.5 py-1 text-xs rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors"
           >
-            Go Raft Cluster
+            TS Dev CLI
           </button>
           <button
             onClick={() =>
               handleGenerate({
-                lang: 'GDScript',
+                lang: 'Python',
                 comp: 'Intermediate',
-                dom: '2D & Indie Games',
-                prompt: 'Turn-based dungeon roguelike with procedural rooms, fog of war, and daily seeded runs',
+                dom: 'AI Tools & Workflows',
+                prompt: 'Local prompt regression runner with YAML test suites, response caching, and side-by-side diffs',
               })
             }
             className="px-2.5 py-1 text-xs rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors"
           >
-            GDScript Roguelike
+            Python AI Eval Tool
           </button>
           <button
             onClick={() =>
@@ -231,15 +231,15 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
           <button
             onClick={() =>
               handleGenerate({
-                lang: 'Python',
+                lang: 'GDScript',
                 comp: 'Intermediate',
-                dom: 'AI Agents & MCP',
-                prompt: 'Model Context Protocol (MCP) server for AST parsing and test execution',
+                dom: '2D & Indie Games',
+                prompt: 'Turn-based dungeon roguelike with procedural rooms, fog of war, and daily seeded runs',
               })
             }
             className="px-2.5 py-1 text-xs rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors"
           >
-            Python MCP Agent
+            GDScript Roguelike
           </button>
         </div>
       </div>
@@ -316,7 +316,7 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
           {/* Complexity Level */}
           <div className="space-y-2">
             <label className="text-xs font-medium text-slate-300">
-              Technical Complexity Level
+              Scope &amp; Complexity Level
             </label>
             <div className="grid grid-cols-2 gap-2">
               {COMPLEXITY_OPTIONS.map((lvl) => (
@@ -332,10 +332,10 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
                 >
                   <div className="font-semibold">{lvl}</div>
                   <div className="text-[10px] text-slate-400 mt-0.5">
-                    {lvl === 'Beginner' && 'Idiomatic stdlib & clean syntax'}
-                    {lvl === 'Intermediate' && 'Production-ready architecture'}
-                    {lvl === 'Advanced' && 'Concurrency, protocols & memory'}
-                    {lvl === 'Staff / Distributed' && 'Consensus, kernels & zero-copy'}
+                    {lvl === 'Beginner' && 'Weekend build & clean fundamentals'}
+                    {lvl === 'Intermediate' && 'Polished app with real-world UX'}
+                    {lvl === 'Advanced' && 'Rich workflows, integrations & polish'}
+                    {lvl === 'Production' && 'Multi-user, scalable & launch-ready'}
                   </div>
                 </button>
               ))}
@@ -374,16 +374,16 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
             <textarea
               value={customPrompt}
               onChange={(e) => setCustomPrompt(e.target.value)}
-              placeholder="e.g. Daily seeded dungeon generator, offline pantry & meal planner, zero-copy ring buffer, or local smart-home rules..."
+              placeholder="e.g. Local webhook replay dashboard, GitHub PR review extension, offline pantry & meal planner, or daily seeded puzzle game..."
               rows={3}
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-emerald-400 resize-none font-mono"
             />
           </div>
 
-          {/* Architectural Constraints */}
+          {/* Design Constraints */}
           <div className="space-y-2">
             <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
-              <span>{isGameOrEveryday ? 'Design & Product Constraints' : 'Architectural Constraints & Requirements'}</span>
+              <span>{isEverydayOrGame ? 'Design & Product Preferences' : 'Developer Experience & Feature Goals'}</span>
               {selectedConstraints.length > 0 && (
                 <button
                   type="button"
@@ -432,7 +432,7 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
               {isGenerating ? (
                 <>
                   <div className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
-                  <span>Synthesizing Architecture Spec...</span>
+                  <span>Generating Project Spec...</span>
                 </>
               ) : (
                 <>
@@ -569,11 +569,11 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
               {/* Spec Breakdown Tabs */}
               <div className="flex items-center gap-1 border-b border-slate-800 pb-2 overflow-x-auto text-xs">
                 {[
-                  { id: 'overview', label: 'Architecture & Stack' },
-                  { id: 'flow', label: 'Data Flow' },
+                  { id: 'overview', label: 'Overview & Stack' },
+                  { id: 'flow', label: 'App Flow' },
                   { id: 'challenges', label: 'Key Challenges' },
                   { id: 'roadmap', label: 'MVP Roadmap' },
-                  { id: 'interview', label: 'Portfolio & Interview' },
+                  { id: 'interview', label: 'Portfolio & Showcase' },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -596,7 +596,7 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
                   <div className="space-y-4">
                     <div>
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                        Problem Statement & Value
+                        Problem Statement &amp; Value
                       </h3>
                       <p className="text-xs text-slate-300 leading-relaxed bg-slate-950/60 p-3 rounded-lg border border-slate-800/80">
                         {currentIdea.problemStatement}
@@ -605,7 +605,7 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
 
                     <div>
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                        Core Architecture Blueprint
+                        Core Design &amp; Structure
                       </h3>
                       <p className="text-xs text-slate-300 leading-relaxed bg-slate-950/60 p-3 rounded-lg border border-slate-800/80">
                         {currentIdea.coreArchitecture}
@@ -615,7 +615,7 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
                     {/* Tech Stack Component Breakdown */}
                     <div>
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                        Technical Stack Blueprint
+                        Recommended Tech Stack
                       </h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
                         <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
@@ -629,11 +629,11 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
                           </div>
                         )}
                         <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                          <span className="text-slate-400 text-[11px] block">Protocols</span>
+                          <span className="text-slate-400 text-[11px] block">APIs &amp; Formats</span>
                           <span className="text-indigo-300">{currentIdea.techStack.protocols.join(', ')}</span>
                         </div>
                         <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                          <span className="text-slate-400 text-[11px] block">Key Crates / Libraries</span>
+                          <span className="text-slate-400 text-[11px] block">Key Libraries &amp; Packages</span>
                           <span className="text-amber-300">{currentIdea.techStack.libraries.join(', ')}</span>
                         </div>
                       </div>
@@ -641,11 +641,11 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
                   </div>
                 )}
 
-                {/* 2. Architecture Data Flow */}
+                {/* 2. App Data Flow */}
                 {activeTab === 'flow' && (
                   <div className="space-y-3">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                      End-to-End Execution Lifecycle
+                      End-to-End User &amp; Data Flow
                     </h3>
                     <div className="space-y-2">
                       {currentIdea.architectureFlow.map((step, idx) => (
@@ -750,7 +750,7 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
 
                     <div>
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                        Core Computer Science Competencies Mastered
+                        Key Skills &amp; Takeaways
                       </h3>
                       <div className="p-3 rounded-lg bg-slate-950/70 border border-slate-800 space-y-1">
                         {currentIdea.learningOutcomes.map((lo, idx) => (
@@ -773,14 +773,14 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
                     className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium border border-slate-700 flex items-center gap-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                   >
                     <FileCode2 className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>Deep Dive in Spec Refiner</span>
+                    <span>Deep Dive in Refiner</span>
                   </button>
                   <button
                     onClick={() => onOpenInChat(currentIdea)}
                     className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium border border-slate-700 flex items-center gap-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
                   >
                     <MessageSquareCode className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Discuss with AI Architect</span>
+                    <span>Discuss in Co-Builder Chat</span>
                   </button>
                 </div>
 
@@ -814,11 +814,11 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
                 <Code2 className="w-6 h-6" />
               </div>
               <h3 className="text-base font-medium text-slate-300">
-                Ready to Brainstorm Your Next System
+                Ready to Plan Your Next App or Dev Tool
               </h3>
               <p className="text-xs text-slate-400 max-w-sm">
-                Select your language, complexity, and domain on the left, then click{' '}
-                <span className="text-emerald-400">Generate Project Specification</span> to synthesize an architect-grade blueprint using Gemini 3.8 Flash.
+                Select your language, scope, and domain on the left, then click{' '}
+                <span className="text-emerald-400">Generate Project Specification</span> to create a build-ready project plan.
               </p>
             </div>
           )}

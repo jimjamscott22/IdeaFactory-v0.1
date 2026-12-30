@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { IdeaItem } from '../types/idea';
+import { DEFAULT_GEMINI_DISPLAY_NAME } from '../lib/models';
 import { downloadFile } from '../utils/export';
 import { SaveToDriveModal } from './SaveToDriveModal';
 
@@ -85,33 +86,33 @@ export const RefinerView: React.FC<RefinerViewProps> = ({
   const modeButtons: { id: RefinementMode; label: string; icon: React.ReactNode; desc: string }[] = [
     {
       id: 'starter_code',
-      label: 'Starter Code & Boilerplate',
+      label: 'Starter Code & Scaffold',
       icon: <Terminal className="w-4 h-4 text-emerald-400" />,
-      desc: 'Idiomatic struct, trait/interface, and main runtime loop',
+      desc: 'Clean folder structure, core types, and runnable entry point',
     },
     {
       id: 'sql_schema',
-      label: 'PostgreSQL Relational DDL',
+      label: 'Data Model & Storage',
       icon: <Database className="w-4 h-4 text-cyan-400" />,
-      desc: 'Tables, foreign keys, indexes, and persistence migrations',
+      desc: 'Entities, local storage or database tables, and API schemas',
     },
     {
       id: 'pitfalls_edge_cases',
-      label: 'Staff Failure Mode Analysis',
+      label: 'Edge Cases & UX Pitfalls',
       icon: <AlertOctagon className="w-4 h-4 text-rose-400" />,
-      desc: 'Deadlocks, split-brain, memory leaks, and silent corruptions',
+      desc: 'Tricky user flows, state bugs, offline edge cases, and fixes',
     },
     {
       id: 'implementation_roadmap',
-      label: 'Day-by-Day Engineering Plan',
+      label: 'Step-by-Step Build Plan',
       icon: <CalendarCheck className="w-4 h-4 text-amber-400" />,
-      desc: '3-week structured milestones with acceptance tests',
+      desc: 'Practical 2–3 week milestones with smoke-test checklists',
     },
     {
       id: 'interview_defense',
-      label: 'Interview Defense & Q&A',
+      label: 'Launch & Portfolio Kit',
       icon: <Award className="w-4 h-4 text-purple-400" />,
-      desc: 'Elevator pitch, trade-off defense, and metric targets',
+      desc: 'Elevator pitch, README highlights, live demo script & Q&A',
     },
   ];
 
@@ -123,7 +124,7 @@ export const RefinerView: React.FC<RefinerViewProps> = ({
         </div>
         <h2 className="text-xl font-semibold text-slate-200">No Project Selected for Refinement</h2>
         <p className="text-sm text-slate-400 max-w-md mx-auto">
-          Select an existing project from the repository or generate a new concept to perform deep-dive architectural refinement.
+          Select an existing project from Saved Ideas or generate a new concept to flesh out starter code, data models, and build plans.
         </p>
         {allIdeas.length > 0 && (
           <div className="pt-4 flex flex-wrap justify-center gap-2 max-w-lg mx-auto">
@@ -148,15 +149,15 @@ export const RefinerView: React.FC<RefinerViewProps> = ({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-800">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 mb-1.5 uppercase tracking-wider">
-            <span>The Refiner Pipeline</span>
+            <span>Spec Refiner</span>
             <span>·</span>
-            <span>Gemini 3.8 Flash Prompt Pipeline</span>
+            <span>{DEFAULT_GEMINI_DISPLAY_NAME}</span>
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-100 flex items-center gap-3">
-            <span>Technical Spec Refiner</span>
+            <span>Project Refiner</span>
           </h1>
           <p className="mt-1 text-sm text-slate-400 max-w-2xl">
-            Stress-test your architectural ideas, generate idiomatic starter boilerplate, define PostgreSQL database schemas, and pinpoint elusive production failure modes.
+            Turn any project idea into actionable starter code, a clean data model, a realistic build plan, or a launch-ready portfolio pitch.
           </p>
         </div>
 
@@ -202,7 +203,7 @@ export const RefinerView: React.FC<RefinerViewProps> = ({
             onClick={() => onOpenInChat(idea)}
             className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition-colors"
           >
-            Chat with AI Architect
+            Open in Co-Builder Chat
           </button>
         </div>
       </div>
@@ -245,10 +246,10 @@ export const RefinerView: React.FC<RefinerViewProps> = ({
         <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
           <span className="flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Custom Architecture Inquiry / Specific Subsystem Deep-Dive</span>
+            <span>Custom Feature or Implementation Deep-Dive</span>
           </span>
           <span className="text-[11px] font-mono text-slate-400">
-            Powered by Gemini 3.8 Flash
+            Powered by {DEFAULT_GEMINI_DISPLAY_NAME}
           </span>
         </label>
         <div className="flex gap-2">
@@ -256,7 +257,7 @@ export const RefinerView: React.FC<RefinerViewProps> = ({
             type="text"
             value={customQuestion}
             onChange={(e) => setCustomQuestion(e.target.value)}
-            placeholder="e.g. How do we prevent torn writes in the WAL when the OS panics? Or write the lock-free queue in Zig..."
+            placeholder="e.g. Design a clean plugin API for this CLI, or sketch the onboarding flow and keyboard shortcuts..."
             className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-400 font-mono"
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -372,7 +373,7 @@ export const RefinerView: React.FC<RefinerViewProps> = ({
             <div className="py-20 text-center text-slate-500 space-y-2">
               <p>No active refinement output yet.</p>
               <p className="text-[11px] text-slate-600">
-                Click any of the 5 pipeline buttons above to generate code boilerplate, PostgreSQL schema, failure modes, or day-by-day roadmap.
+                Click any of the 5 modes above to generate starter code, a data model, edge-case fixes, a build plan, or a portfolio kit.
               </p>
             </div>
           )}

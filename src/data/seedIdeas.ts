@@ -2,556 +2,453 @@ import { IdeaItem } from '../types/idea';
 
 export const SEED_IDEAS: IdeaItem[] = [
   {
-    id: 'raft-kv-go',
-    title: 'RaftSync: Distributed Consensus KV Store',
-    tagline: 'High-availability distributed key-value store implementing the Raft consensus algorithm from scratch in Go.',
-    language: 'Go',
-    domain: 'Distributed Systems',
-    complexity: 'Advanced',
-    estimatedHours: '45-60 hours',
+    id: 'envguard-cli-ts',
+    title: 'EnvGuard: Team-Safe .env Diff & Onboarding CLI',
+    tagline: 'A fast TypeScript CLI that validates .env files against typed schemas, flags secret drift across branches, and guides new teammates through local setup.',
+    language: 'TypeScript',
+    domain: 'CLI & DevTools',
+    complexity: 'Intermediate',
+    estimatedHours: '20-30 hours',
     problemStatement:
-      'Standard key-value databases struggle with network partitions and node failures without distributed consensus. Building Raft teaches leader election, log replication, snapshotting, and linearizable state machines.',
+      'Developers constantly hit cryptic runtime crashes when a teammate adds a new environment variable without updating .env.example or local setups. EnvGuard catches missing keys, invalid formats, and leaked secrets before code even runs.',
     coreArchitecture:
-      'A cluster of Go nodes communicating via gRPC. Each node maintains a state machine, an append-only write-ahead log (WAL) on disk, and Raft consensus timers with randomized election timeouts.',
+      'A modular Node/TypeScript CLI built around a Zod-based schema contract file (`envguard.schema.ts`), a static AST/regex scanner that discovers `process.env` references in the repo, and an interactive terminal wizard for safe local setup.',
     techStack: {
-      language: 'Go 1.23',
-      framework: 'Standard Library + net/rpc or gRPC',
-      database: 'Custom BoltDB / LSM-Tree disk storage',
-      protocols: ['gRPC', 'Protobuf v3', 'TCP/IP'],
-      libraries: ['google.golang.org/grpc', 'go.uber.org/zap', 'github.com/stretchr/testify']
+      language: 'TypeScript 5.8 / Node 22',
+      framework: 'Commander + Clack Prompts',
+      database: 'Local JSON / YAML schema contracts',
+      protocols: ['CLI stdio', 'Git pre-commit hook', 'JSON Schema'],
+      libraries: ['zod', 'commander', '@clack/prompts', 'picocolors', 'vitest'],
     },
     architectureFlow: [
-      'Client issues Write(key, val) request to any cluster node via gRPC',
-      'Non-leader nodes forward write request to current Raft Leader node',
-      'Leader appends entry to local Write-Ahead Log (WAL) with term and index',
-      'Leader sends AppendEntries RPC in parallel to follower nodes',
-      'Once quorum (> N/2) acknowledges, leader commits to Badger/LSM State Machine',
-      'Leader responds to client with success and piggybacks commit index on next heartbeat'
+      'Developer runs `envguard check` locally or inside a Git pre-commit hook / CI job',
+      'Scanner reads `envguard.schema.ts` and parses `.env` plus `.env.example` files',
+      'Codebase watcher cross-checks every `process.env.*` reference against declared schema keys',
+      'Validator reports missing variables, type mismatches, and high-entropy secrets accidentally committed',
+      'Interactive `envguard init` prompts new teammates for missing keys with descriptions and safe defaults',
     ],
     keyChallenges: [
       {
-        title: 'Split-Brain & Network Partitions',
-        description: 'Preventing stale reads and divergent logs when network splits create temporary minority clusters.',
-        solutionHint: 'Enforce strict majority quorum checks before serving read indexes (ReadIndex or LeaseRead).'
+        title: 'Preventing False-Positive Secret Alerts',
+        description: 'Naively flagging every long string in `.env.example` annoys teams with noisy CI failures.',
+        solutionHint: 'Combine entropy heuristics with allowlist comments (`# envguard:ignore`) and known vendor token prefixes.',
       },
       {
-        title: 'Log Compaction & Dynamic Membership',
-        description: 'Memory exhaustion as log grows indefinitely over millions of operations.',
-        solutionHint: 'Implement periodic snapshotting using copy-on-write memory states and InstallSnapshot RPC.'
+        title: 'Supporting Monorepos & Multiple Environments',
+        description: 'Apps often layer `.env`, `.env.local`, and `.env.production` across workspace packages.',
+        solutionHint: 'Model environment inheritance explicitly as an ordered override stack with clear provenance in diff output.',
       },
       {
-        title: 'Timer Jitter & Heartbeat Race Conditions',
-        description: 'Premature elections triggered by GC pauses or scheduling delays.',
-        solutionHint: 'Use randomized heartbeat intervals (150ms-300ms) with high-resolution monotonic clocks.'
-      }
+        title: 'Zero-Friction Onboarding Output',
+        description: 'Wall-of-text error logs make developers bypass validation checks.',
+        solutionHint: 'Group findings by severity with exact file/line pointers and a one-command `--fix` flag for `.env.example`.',
+      },
     ],
     mvpPhases: [
       {
         phase: 'Phase 1',
-        name: 'Single-Node WAL & State Machine',
+        name: 'Schema Validator & .env Parser',
         duration: '1-2 Weeks',
-        goals: ['Disk persistence', 'CRC32 checksumming', 'Linearizable key-value store'],
-        deliverables: ['Binary write-ahead log file', 'In-memory SkipList or B-Tree', 'Benchmark suite']
+        goals: ['Typed schema loader', 'Layered .env parser', 'Clear terminal diagnostics'],
+        deliverables: ['envguard check command', 'Schema validation engine', 'Automated unit tests'],
       },
       {
         phase: 'Phase 2',
-        name: 'Raft Consensus Protocol Core',
+        name: 'Interactive Onboarding & Repo Scanner',
         duration: '2-3 Weeks',
-        goals: ['Leader election', 'Heartbeat timers', 'Log replication quorum'],
-        deliverables: ['RequestVote & AppendEntries RPCs', 'Jepsen test simulator with simulated packet drops']
+        goals: ['Interactive TUI setup wizard', 'Unused/undeclared env var detector', 'Auto-sync .env.example'],
+        deliverables: ['envguard init wizard', 'Source-code env scanner'],
       },
       {
         phase: 'Phase 3',
-        name: 'Compaction, Snapshotting & CLI Client',
+        name: 'CI Reporter, Hooks & Docs',
         duration: '1-2 Weeks',
-        goals: ['InstallSnapshot RPC', 'Zero-downtime node addition', 'Production CLI'],
-        deliverables: ['raftctl CLI tool', 'Prometheus metrics exporter', 'Chaos-engineering scripts']
-      }
+        goals: ['GitHub Actions JSON/SARIF output', 'Pre-commit hook installer', 'Polished npm release'],
+        deliverables: ['Pre-commit hook installer', 'CI reporter mode', 'Interactive README demo'],
+      },
     ],
     learningOutcomes: [
-      'Distributed systems consensus invariants (Safety, Liveness, Election Safety)',
-      'Go goroutine concurrency, context propagation, and select-channel synchronization',
-      'POSIX fsync disk durability guarantees and binary framing protocols',
-      'Debugging subtle state machine split-brain scenarios with deterministic replay'
+      'Designing ergonomic CLI UX with clear flags, exit codes, and interactive terminal prompts',
+      'Static analysis techniques for scanning source files without heavy compiler overhead',
+      'Publishing clean, zero-config TypeScript developer tools with strict test coverage',
     ],
     interviewTalkingPoints: [
-      'Engineered Raft log replication from scratch achieving zero data divergence under Jepsen partition tests',
-      'Implemented ReadIndex optimization cutting read latency from 25ms to 1.2ms without quorum writes',
-      'Structured clean decoupled interfaces between Consensus Engine, Transport, and Storage State Machine'
+      'Designed an interactive `.env` schema validator that cut local onboarding errors across multi-package repos',
+      'Balanced fast startup time (<80ms) with accurate source scanning and structured CI reporting',
+      'Structured clean separation between parser, rule engine, and terminal formatters for easy testing',
     ],
-    tags: ['Distributed Systems', 'Raft', 'Go', 'Consensus', 'gRPC', 'Storage Engine'],
+    tags: ['TypeScript', 'CLI & DevTools', 'Developer Experience', 'Zod', 'CI/CD'],
     isBookmarked: true,
     createdAt: '2026-10-01',
-    codeSnippet: {
-      filename: 'raft_node.go',
-      language: 'go',
-      code: `package raft
-
-import (
-	"context"
-	"sync"
-	"time"
-)
-
-type Role int
-const (
-	Follower Role = iota
-	Candidate
-	Leader
-)
-
-type RaftNode struct {
-	mu        sync.RWMutex
-	peers     []string
-	nodeID    string
-	currentTerm int
-	votedFor    string
-	role        Role
-	logEntries  []LogEntry
-	commitIndex int
-	lastApplied int
-	heartbeatTimer *time.Timer
-}
-
-func (r *RaftNode) RequestVote(ctx context.Context, req *VoteRequest) (*VoteResponse, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	
-	if req.Term > r.currentTerm {
-		r.currentTerm = req.Term
-		r.role = Follower
-		r.votedFor = ""
-	}
-	
-	granted := false
-	if (r.votedFor == "" || r.votedFor == req.CandidateID) && req.Term >= r.currentTerm {
-		granted = true
-		r.votedFor = req.CandidateID
-		r.resetElectionTimeout()
-	}
-	return &VoteResponse{Term: r.currentTerm, VoteGranted: granted}, nil
-}`
-    },
-    sqlSchema: `-- Ideas Schema for IdeaFactory Repository
-CREATE TABLE IF NOT EXISTS ideas (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  title VARCHAR(255) NOT NULL,
-  domain VARCHAR(100) NOT NULL,
-  language VARCHAR(50) NOT NULL,
-  complexity VARCHAR(50) NOT NULL,
-  tagline TEXT NOT NULL,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
-CREATE INDEX idx_ideas_language_domain ON ideas(language, domain);`
   },
   {
-    id: 'lsm-tree-rust',
-    title: 'AnvilDB: LSM-Tree Storage Engine with WAL',
-    tagline: 'Production-grade Log-Structured Merge-tree storage engine in Rust featuring bloom filters, SSTables, and concurrent compaction.',
-    language: 'Rust',
-    domain: 'Database Engines',
-    complexity: 'Staff / Distributed',
-    estimatedHours: '50-70 hours',
-    problemStatement:
-      'Traditional B+Tree databases experience severe write amplification on high-throughput ingest workloads. LSM-Trees convert random writes into sequential disk I/O, forming the backbone of RocksDB and Cassandra.',
-    coreArchitecture:
-      'Lock-free in-memory MemTable (Crossbeam SkipList) backed by an append-only WAL. Background compaction threads flush MemTables to immutable on-disk SSTables with Block-level Bloom filters and sparse indexes.',
-    techStack: {
-      language: 'Rust 2024 Edition',
-      framework: 'Zero-framework (Pure Systems)',
-      database: 'Self-implemented LSM Storage Engine',
-      protocols: ['Custom Binary Frame Protocol', 'Memory Mapped Files (mmap)'],
-      libraries: ['tokio', 'crossbeam-skiplist', 'crc32fast', 'parking_lot', 'memmap2']
-    },
-    architectureFlow: [
-      'Client executes Put(key, value) via Rust API or unix domain socket',
-      'Write is appended synchronously to Write-Ahead Log (WAL) with CRC32',
-      'Value inserted into active in-memory Crossbeam Concurrent SkipList MemTable',
-      'When MemTable exceeds 64MB, marked immutable and fresh MemTable allocated',
-      'Background worker flushes immutable MemTable to Level 0 SSTable file with Bloom Filter',
-      'Leveled Compaction merges overlapping SSTables from Level N into Level N+1'
-    ],
-    keyChallenges: [
-      {
-        title: 'Read Amplification Mitigation',
-        description: 'Searching for a key requires probing MemTable and multiple SSTable levels on disk.',
-        solutionHint: 'Inject 10-bit per key Bloom filters and binary-searchable block index trailers into SSTable footers.'
-      },
-      {
-        title: 'Write Stall During Compaction',
-        description: 'Background disk I/O saturating disk controllers causing client write latency spikes.',
-        solutionHint: 'Implement token-bucket rate-limiting on compaction threads and multi-threaded tier compaction.'
-      },
-      {
-        title: 'Crash Recovery and WAL Parsing',
-        description: 'Handling torn writes and truncated log entries after sudden OS power failure.',
-        solutionHint: 'Write fixed 32-byte chunk headers with length, CRC32, and block boundary delimiters.'
-      }
-    ],
-    mvpPhases: [
-      {
-        phase: 'Phase 1',
-        name: 'MemTable & WAL Durability',
-        duration: '2 Weeks',
-        goals: ['Concurrent SkipList', 'Append-only WAL with CRC32', 'Recovery on reboot'],
-        deliverables: ['Working in-memory engine with crash recovery and 100K ops/sec write benchmark']
-      },
-      {
-        phase: 'Phase 2',
-        name: 'SSTable Generation & Bloom Filters',
-        duration: '2-3 Weeks',
-        goals: ['Immutable SSTable format', 'Fast block caching', 'Bloom filter hashing'],
-        deliverables: ['SSTable builder, reader, and multi-threaded point lookups']
-      },
-      {
-        phase: 'Phase 3',
-        name: 'Leveled Compaction & CLI Engine',
-        duration: '2 Weeks',
-        goals: ['K-way merge iterator', 'Level 0 to Level 1 compaction', 'Embedded crate publish'],
-        deliverables: ['Production Rust crate with iterator support and comprehensive microbenchmarks']
-      }
-    ],
-    learningOutcomes: [
-      'Rust memory safety, RAII file handles, and interior mutability patterns',
-      'LSM-Tree compaction dynamics: Size-Tiered vs Leveled Compaction tradeoffs',
-      'Zero-copy deserialization using byte slices and memory mapping (mmap)',
-      'Designing cache-efficient binary file layouts with CRC integrity protection'
-    ],
-    interviewTalkingPoints: [
-      'Implemented zero-copy SSTable block readers in Rust yielding 85,000 read ops/sec with <0.4% Bloom false-positive rate',
-      'Designed lock-free WAL chunking protocol preventing torn writes under SIGKILL test harnesses',
-      'Articulated deep tradeoffs between write amplification (LSM) vs read amplification (B-Tree)'
-    ],
-    tags: ['Rust', 'Database Engines', 'LSM-Tree', 'Storage', 'Systems', 'Performance'],
-    isBookmarked: true,
-    createdAt: '2026-10-02'
-  },
-  {
-    id: 'mcp-agent-python',
-    title: 'NexusMCP: Contextual AI Codebase Agent',
-    tagline: 'Model Context Protocol (MCP) server & agent runtime connecting Gemini 3.8 Flash to local Git, AST parsers, and test harnesses.',
-    language: 'Python',
-    domain: 'AI Agents & MCP',
+    id: 'mockcraft-api-go',
+    title: 'MockCraft: Local API Mocking & Replay Studio',
+    tagline: 'A single-binary Go dev tool with a lightweight web UI that records real HTTP API calls, replays editable fixtures, and simulates flaky networks.',
+    language: 'Go',
+    domain: 'APIs & Integrations',
     complexity: 'Intermediate',
     estimatedHours: '25-35 hours',
     problemStatement:
-      'LLMs lack deterministic, sandboxed visibility into real repository structure, leading to hallucinated imports and broken refactors. MCP provides standard JSON-RPC protocol contracts for agent tool calling.',
+      'Frontend and mobile developers frequently get blocked waiting on staging APIs, hitting third-party rate limits, or trying to reproduce rare 500/timeout states locally. MockCraft captures real traffic into readable JSON fixtures you can edit and share in Git.',
     coreArchitecture:
-      'Python FastMCP server exposing tools for Treesitter AST parsing, ripgrep searching, Git diff analysis, and test runners, connected to Gemini 3.8 Flash via the Google GenAI SDK.',
+      'A single Go HTTP proxy binary serving an embedded React/HTML inspector dashboard. Requests match ordered route rules stored as YAML/JSON files on disk, with optional latency injection, status overrides, and hot reload.',
+    techStack: {
+      language: 'Go 1.23',
+      framework: 'Standard Library net/http + embedded UI',
+      database: 'Git-friendly JSON/YAML fixture files',
+      protocols: ['HTTP/REST', 'WebSockets (live traffic log)', 'OpenAPI 3.1'],
+      libraries: ['net/http', 'gopkg.in/yaml.v3', 'gorilla/websocket'],
+    },
+    architectureFlow: [
+      'App points its local API base URL at `http://localhost:4010`',
+      'MockCraft checks active route overrides (custom status code, latency delay, or edited JSON body)',
+      'In record mode, unmatched requests forward upstream and save sanitized responses as local fixtures',
+      'Embedded web studio streams live requests over WebSockets for one-click editing and replay',
+      'Team commits fixture packs to Git so integration tests run deterministically offline',
+    ],
+    keyChallenges: [
+      {
+        title: 'Sanitizing Sensitive Headers Before Saving',
+        description: 'Recording real upstream traffic can accidentally persist Authorization tokens or session cookies.',
+        solutionHint: 'Strip or mask sensitive headers and configurable JSON paths automatically during fixture capture.',
+      },
+      {
+        title: 'Flexible Route & Query Parameter Matching',
+        description: 'Strict URL equality breaks when requests include dynamic timestamps or pagination cursors.',
+        solutionHint: 'Support path wildcards, header/query matchers, and ordered fallback rules.',
+      },
+    ],
+    mvpPhases: [
+      {
+        phase: 'Phase 1',
+        name: 'Proxy Recorder & Fixture Replay',
+        duration: '1 Week',
+        goals: ['HTTP reverse proxy', 'Fixture save/replay on disk', 'Sensitive header scrubbing'],
+        deliverables: ['Single-binary CLI with record and replay modes'],
+      },
+      {
+        phase: 'Phase 2',
+        name: 'Live Web Inspector & Fault Injection',
+        duration: '1-2 Weeks',
+        goals: ['Embedded web UI', 'Live WebSocket request log', 'Per-route delay & error toggles'],
+        deliverables: ['Interactive browser studio with instant fixture editing'],
+      },
+      {
+        phase: 'Phase 3',
+        name: 'OpenAPI Import & Test Runner Mode',
+        duration: '1 Week',
+        goals: ['Seed mocks from OpenAPI spec', 'Headless CI mode', 'Documentation'],
+        deliverables: ['OpenAPI fixture generator and CI integration guide'],
+      },
+    ],
+    learningOutcomes: [
+      'Building self-contained single-binary developer tools in Go using `embed`',
+      'Streaming live developer telemetry to a browser UI via WebSockets',
+      'Designing practical HTTP testing and fault-injection workflows for frontend/backend teams',
+    ],
+    interviewTalkingPoints: [
+      'Built a zero-dependency Go mock studio that lets frontend teams develop and test offline against realistic API fixtures',
+      'Implemented automatic credential redaction and configurable chaos rules (timeouts, 429s, 500s) with live UI controls',
+    ],
+    tags: ['Go', 'APIs & Integrations', 'Mocking', 'DevTools', 'OpenAPI'],
+    isBookmarked: true,
+    createdAt: '2026-10-02',
+  },
+  {
+    id: 'promptbench-python',
+    title: 'PromptBench: AI Workflow & Prompt Regression Runner',
+    tagline: 'A Python CLI and local dashboard for testing prompt templates against curated datasets, diffing outputs side by side, and tracking cost and latency.',
+    language: 'Python',
+    domain: 'AI Tools & Workflows',
+    complexity: 'Intermediate',
+    estimatedHours: '25-35 hours',
+    problemStatement:
+      'Tweaking a prompt for one edge case often silently breaks three other cases. Developers need a pytest-like workflow to version prompts, run structured assertions, compare model outputs side by side, and catch regressions before shipping.',
+    coreArchitecture:
+      'A Python package with declarative YAML test suites, pluggable LLM provider adapters, deterministic rule + rubric graders, a local SQLite run history, and a lightweight FastAPI/HTMX comparison viewer.',
     techStack: {
       language: 'Python 3.12',
-      framework: 'FastMCP / MCP SDK',
-      database: 'SQLite + pgvector for semantic index',
-      protocols: ['JSON-RPC 2.0 over stdio/SSE', 'REST'],
-      libraries: ['mcp', 'google-genai', 'tree-sitter', 'pydantic', 'pytest']
+      framework: 'Typer + FastAPI',
+      database: 'SQLite for run history & diffs',
+      protocols: ['REST / JSON', 'Structured Outputs'],
+      libraries: ['google-genai', 'pydantic', 'typer', 'rich', 'pytest'],
     },
     architectureFlow: [
-      'Developer queries IDE agent: "Refactor database connection pool to handle reconnects"',
-      'Host agent queries NexusMCP tools list via JSON-RPC protocol',
-      'NexusMCP dispatches tree-sitter AST parser to locate all DB pool consumers',
-      'Tool results streamed to Gemini 3.8 Flash with structured schema instructions',
-      'Agent synthesizes diff, passes to NexusMCP apply_patch tool, and runs pytest test runner'
+      'Developer defines prompt templates and test cases (inputs + expected schema/checks) in `promptbench.yaml`',
+      'Runner executes cases concurrently with rate-limit backoff and caches identical runs locally',
+      'Graders verify JSON validity, keyword rules, latency budgets, and optional rubric scores',
+      'Results persist to SQLite and print a clean Rich summary table with pass/fail deltas vs the previous run',
+      'Local web viewer displays side-by-side diffs between prompt versions and model variants',
     ],
     keyChallenges: [
       {
-        title: 'Context Window Budgeting',
-        description: 'Large codebases quickly saturate context windows with irrelevant files.',
-        solutionHint: 'Implement AST signature extraction tool that passes function headers rather than full bodies.'
+        title: 'Controlling API Costs During Iteration',
+        description: 'Re-running 50 test cases on every small edit wastes tokens and slows down feedback.',
+        solutionHint: 'Hash `(prompt, input, model, temperature)` to cache unchanged test cases and support `--only-failed`.',
       },
       {
-        title: 'Deterministic Sandbox Execution',
-        description: 'Preventing dangerous shell operations when allowing agent test execution.',
-        solutionHint: 'Wrap test runners in bubblewrap or Docker containerized subprocesses with timeouts.'
+        title: 'Evaluating Non-Deterministic Text Outputs',
+        description: 'Exact string matching fails even when two model responses are equally correct.',
+        solutionHint: 'Combine fast deterministic checks (JSON schema, regex, length) with configurable rubric scoring.',
       },
-      {
-        title: 'Idempotent Patch Application',
-        description: 'Git patches failing to apply cleanly when LLMs generate slightly drifted line numbers.',
-        solutionHint: 'Implement 3-way fuzzy merge with AST boundary validation.'
-      }
     ],
     mvpPhases: [
       {
         phase: 'Phase 1',
-        name: 'MCP Stdio Server & File Tools',
+        name: 'YAML Runner & Deterministic Checks',
         duration: '1 Week',
-        goals: ['MCP handshake', 'read_file, search_symbol, list_directory tools', 'Pydantic schemas'],
-        deliverables: ['Working stdio MCP server testable in Claude Desktop / Cursor']
+        goals: ['Suite loader', 'Concurrent provider calls', 'Schema & assertion checks'],
+        deliverables: ['Working CLI runner with Rich summary output'],
       },
       {
         phase: 'Phase 2',
-        name: 'Tree-sitter AST & Gemini 3.8 Flash Integration',
+        name: 'Caching, History & Diff Viewer',
         duration: '1-2 Weeks',
-        goals: ['Multi-language AST parser', 'Gemini 3.8 Flash function calling loop'],
-        deliverables: ['AST query tool and automated agent loop script']
+        goals: ['SQLite run history', 'Response caching', 'Side-by-side web diff UI'],
+        deliverables: ['Local comparison dashboard with latency and token deltas'],
       },
       {
         phase: 'Phase 3',
-        name: 'Test Execution & Interactive Web Inspector',
+        name: 'CI Gate & Multi-Model Matrix',
         duration: '1 Week',
-        goals: ['Sandboxed test execution', 'Web UI tool call visualizer', 'Telemetry'],
-        deliverables: ['Web inspector dashboard showing live JSON-RPC tool interactions']
-      }
+        goals: ['Compare two models side by side', 'Markdown PR summary export', 'Example suites'],
+        deliverables: ['CI-ready regression gate with GitHub PR comment formatter'],
+      },
     ],
     learningOutcomes: [
-      'Model Context Protocol (MCP) specification and JSON-RPC lifecycle',
-      'Google GenAI SDK structured outputs and tool declarations with Gemini 3.8 Flash',
-      'Tree-sitter grammar queries and abstract syntax tree navigation in Python',
-      'Building safe autonomous developer agent feedback loops'
+      'Building reliable evaluation harnesses for AI-powered features',
+      'Structured output validation, caching, and async concurrency in Python',
+      'Designing clear side-by-side comparison UIs for developer workflows',
     ],
     interviewTalkingPoints: [
-      'Built production MCP server handling 15+ repository tools with sub-50ms JSON-RPC response times',
-      'Integrated Gemini 3.8 Flash structured tool calls cutting hallucinated edits by 92%',
-      'Designed AST-aware context pruning algorithm keeping token usage under 12k tokens per query'
+      'Built a prompt regression harness with content-addressed caching that cut iteration time and API spend by over 70%',
+      'Combined deterministic schema validators with side-by-side diffing so teams ship AI features with confidence',
     ],
-    tags: ['Python', 'AI Agents & MCP', 'Gemini 3.8 Flash', 'Tree-Sitter', 'JSON-RPC'],
+    tags: ['Python', 'AI Tools & Workflows', 'Evaluation', 'CLI', 'FastAPI'],
     isBookmarked: true,
-    createdAt: '2026-10-03'
+    createdAt: '2026-10-03',
   },
   {
-    id: 'ebpf-firewall-c',
-    title: 'PulseWall: Zero-Overhead eBPF Packet Filter',
-    tagline: 'Kernel-space DDoS protection and connection tracker in C and Zig using eBPF and XDP.',
-    language: 'C++',
-    domain: 'Security & Cryptography',
-    complexity: 'Staff / Distributed',
-    estimatedHours: '50-65 hours',
-    problemStatement:
-      'User-space firewalls suffer context-switch latency penalties when processing millions of packets per second. eBPF with XDP runs verified bytecode inside the Linux network driver before memory allocation.',
-    coreArchitecture:
-      'C/eBPF XDP hook attached to network interface ring buffer. User-space control plane in Zig/C++ monitors BPF hash maps, provides real-time CLI dashboard, and pushes dynamic IP blocklists.',
-    techStack: {
-      language: 'C & C++ / Zig',
-      framework: 'libbpf',
-      database: 'BPF Maps (BPF_MAP_TYPE_HASH, BPF_MAP_TYPE_PERCPU_ARRAY)',
-      protocols: ['Ethernet', 'IPv4/IPv6', 'TCP/UDP', 'XDP'],
-      libraries: ['libbpf', 'linux-headers', 'clang/llvm']
-    },
-    architectureFlow: [
-      'NIC receives raw Ethernet frame and triggers XDP driver hook',
-      'eBPF bytecode parses IP header and inspects source address',
-      'Lookup performed in BPF_MAP_TYPE_HASH without entering user-space',
-      'If flagged: return XDP_DROP immediately (zero packet copy, zero sk_buff alloc)',
-      'If clean: return XDP_PASS; increment per-CPU packet counter telemetry',
-      'User-space daemon reads telemetry and exposes Prometheus metrics endpoint'
-    ],
-    keyChallenges: [
-      {
-        title: 'BPF Verifier Constraints',
-        description: 'Kernel verifier rejecting loops and unbounded pointer arithmetic.',
-        solutionHint: 'Unroll bounded loops with #pragma unroll and strictly validate packet bounds before dereference.'
-      },
-      {
-        title: 'Atomic Map Updates Without CPU Stalls',
-        description: 'Locking BPF maps across 64 cores under 10M pps causes cache coherency degradation.',
-        solutionHint: 'Use BPF_MAP_TYPE_PERCPU_HASH and lockless RCU read semantics.'
-      },
-      {
-        title: 'Hardware Offload Compatibility',
-        description: 'Adapting XDP drivers across Mellanox, Intel, and virtualized virtio interfaces.',
-        solutionHint: 'Implement fallback chain from XDP offload -> native driver -> generic XDP.'
-      }
-    ],
-    mvpPhases: [
-      {
-        phase: 'Phase 1',
-        name: 'Basic XDP Drop Filter',
-        duration: '1-2 Weeks',
-        goals: ['libbpf build pipeline', 'XDP_DROP on CIDR blocklist', 'Kernel verifier compliance'],
-        deliverables: ['Working kernel C program and minimal loader']
-      },
-      {
-        phase: 'Phase 2',
-        name: 'Stateful Connection Tracker (SYN Flood Defense)',
-        duration: '2 Weeks',
-        goals: ['SYN cookie validation in eBPF', 'Rate-limiting token bucket per IP'],
-        deliverables: ['SYN flood mitigation benchmark reaching 12 Million pps on 10Gbps link']
-      },
-      {
-        phase: 'Phase 3',
-        name: 'Control Plane & TUI Dashboard',
-        duration: '1-2 Weeks',
-        goals: ['User-space controller', 'Live terminal TUI', 'Dynamic rule hot-reload'],
-        deliverables: ['pulsewallctl binary with live graph of dropped packets']
-      }
-    ],
-    learningOutcomes: [
-      'Linux kernel networking architecture and XDP packet processing lifecycle',
-      'eBPF verifier safety rules and ring buffer communication',
-      'Low-level network protocol dissection (Ethernet, ARP, IP, TCP flags)',
-      'Benchmarking packet pipelines using pktgen and MoonGen hardware testers'
-    ],
-    interviewTalkingPoints: [
-      'Dropped 11.4 million malicious packets/sec on single core with 0% user-space CPU utilization',
-      'Overcame complex BPF verifier pointer boundary checks using static verification guards',
-      'Demonstrated master-level grasp of Linux memory models and kernel driver hooks'
-    ],
-    tags: ['C++', 'Security & Cryptography', 'eBPF', 'Linux Kernel', 'Networking', 'XDP'],
-    isBookmarked: false,
-    createdAt: '2026-10-04'
-  },
-  {
-    id: 'ts-wasm-vm',
-    title: 'Chisel: Minimal WebAssembly Interpreter & JIT',
-    tagline: 'Step-by-step WebAssembly (Wasm) MVP runtime and stack machine written in TypeScript and Zig.',
+    id: 'ledgerleaf-finance-ts',
+    title: 'LedgerLeaf: Local-First Envelope Budget & Bill Radar',
+    tagline: 'A privacy-first personal finance web app with bank CSV import, smart merchant auto-categorization, recurring bill alerts, and cash-flow forecasts.',
     language: 'TypeScript',
-    domain: 'Compilers & Interpreters',
-    complexity: 'Advanced',
-    estimatedHours: '35-45 hours',
+    domain: 'Personal Finance & Budgeting',
+    complexity: 'Beginner',
+    estimatedHours: '20-30 hours',
     problemStatement:
-      'Understanding modern compilers and runtimes is daunting when inspecting massive engines like V8 or Wasmer. Building a compliant Wasm binary parser and stack interpreter demystifies bytecode execution.',
+      'Most budgeting apps either require handing over live bank credentials to a paid cloud service or devolve into brittle spreadsheets. LedgerLeaf runs 100% locally in the browser with fast CSV import, clear monthly envelopes, and zero lock-in.',
     coreArchitecture:
-      'TypeScript binary decoder parses .wasm sections (Type, Function, Table, Memory, Export, Code). Stack-based virtual machine executes opcodes (i32.add, br_if, call) with linear memory allocation.',
+      'A React + TypeScript PWA storing ledgers in IndexedDB with a pure-function budgeting engine, configurable merchant matching rules, recurring charge detection, and one-click encrypted JSON/CSV export.',
     techStack: {
-      language: 'TypeScript 5.6 / Node 22',
-      framework: 'Zero-framework',
-      database: 'In-Memory Linear Buffer',
-      protocols: ['WebAssembly Binary Specification 1.0 (MVP)'],
-      libraries: ['vitest', 'zod']
+      language: 'TypeScript 5.8',
+      framework: 'React + Vite + Tailwind CSS',
+      database: 'IndexedDB (Dexie.js) + JSON/CSV backup',
+      protocols: ['Local-First Storage', 'CSV / OFX Import'],
+      libraries: ['dexie', 'papaparse', 'recharts', 'lucide-react'],
     },
     architectureFlow: [
-      'Load .wasm binary into Uint8Array buffer',
-      'Verify 4-byte magic number (\0asm) and 4-byte version (0x01)',
-      'Decode LEB128 variable-length integers to extract function signatures and code vectors',
-      'Instantiate Execution Context with Value Stack, Call Frame Stack, and Linear Memory (WebAssembly.Memory)',
-      'Execute bytecode loop: dispatch opcodes with type validation and instruction pointer management',
-      'Output function return value back to JavaScript host runtime'
+      'User drops a monthly bank CSV export into the browser import drawer',
+      'Column mapper normalizes dates, signs, and descriptions while deduplicating already-imported rows',
+      'Rule engine auto-assigns envelopes (Groceries, Utilities, Subscriptions) and flags unknown merchants',
+      'Recurring bill detector highlights upcoming renewals and calculates safe-to-spend balances',
+      'All changes save instantly to IndexedDB with one-click JSON backup and restore',
     ],
     keyChallenges: [
       {
-        title: 'Structured Control Flow (block, loop, br_if)',
-        description: 'Wasm uses structured control flow rather than arbitrary gotos; handling branch nesting depths.',
-        solutionHint: 'Maintain a control frame stack storing label target instruction pointers and arity.'
+        title: 'Inconsistent Bank CSV Formats',
+        description: 'Every bank exports different column names, date formats, and debit/credit sign conventions.',
+        solutionHint: 'Provide reusable import presets with an interactive column preview before committing rows.',
       },
       {
-        title: 'LEB128 Decoding Speed',
-        description: 'Variable-length integer decoding for signed and unsigned integers.',
-        solutionHint: 'Implement bitwise shift masks with immediate 1-byte early exit fast path.'
+        title: 'Duplicate Transaction Detection',
+        description: 'Overlapping statement exports easily double-count expenses if not deduplicated.',
+        solutionHint: 'Generate deterministic fingerprints from `(date, amount, normalized merchant)` with manual review for edge matches.',
       },
-      {
-        title: 'Linear Memory Boundary Safety',
-        description: 'Preventing buffer overflows and page boundary violations across 64KB Wasm pages.',
-        solutionHint: 'Wrap ArrayBuffer in bounds-checked DataView with page-grow allocation semantics.'
-      }
     ],
     mvpPhases: [
       {
         phase: 'Phase 1',
-        name: 'Binary Parser & Section Decoder',
-        duration: '1-2 Weeks',
-        goals: ['Decode all 12 Wasm MVP sections', 'LEB128 parser', 'Pass official spec test binaries'],
-        deliverables: ['wasm-dump CLI utility that prints human-readable Wat format']
+        name: 'Envelope Ledger & Fast Entry',
+        duration: '1 Week',
+        goals: ['IndexedDB storage layer', 'Monthly envelope allocations', 'Quick transaction entry'],
+        deliverables: ['Working offline budget tracker with category progress bars'],
       },
       {
         phase: 'Phase 2',
-        name: 'Stack Machine & Arithmetic Engine',
-        duration: '2 Weeks',
-        goals: ['Numeric opcodes (i32, i64, f32, f64)', 'Function calls and local variables'],
-        deliverables: ['Working interpreter executing Fibonacci and Factorial compiled from C']
+        name: 'CSV Importer & Auto-Categorization',
+        duration: '1-2 Weeks',
+        goals: ['Bank CSV mapping wizard', 'Merchant regex/keyword rules', 'Duplicate detection'],
+        deliverables: ['Reusable CSV importer with automatic rule tagging'],
       },
       {
         phase: 'Phase 3',
-        name: 'Import/Export Host Bindings & Memory Ops',
+        name: 'Bill Radar, Charts & Backup',
         duration: '1 Week',
-        goals: ['Linear memory load/store', 'Host imports for console.log', 'Interactive Web Debugger'],
-        deliverables: ['In-browser step debugger showing instruction pointer, stack values, and memory view']
-      }
+        goals: ['Recurring subscription detector', 'Cash-flow trend charts', 'JSON backup/restore'],
+        deliverables: ['Complete local-first PWA with recurring bill alerts and export'],
+      },
     ],
     learningOutcomes: [
-      'Virtual machine stack architectures vs register-based bytecode dispatchers',
-      'Binary encoding specifications, LEB128 encodings, and IEEE-754 floating point representation',
-      'Formal language semantics, type checking, and structured control flow blocks',
-      'Bridging foreign function interfaces (FFI) between JavaScript host and guest bytecodes'
+      'Local-first web app design with IndexedDB and clean schema migrations',
+      'Handling messy real-world CSV parsing, currency math (integer cents), and deduplication',
+      'Designing calm, scannable personal finance charts and forms',
     ],
     interviewTalkingPoints: [
-      'Authored compliant WebAssembly binary interpreter executing real C/Rust binaries compiled to Wasm',
-      'Designed zero-allocation stack frame recycling mechanism in TypeScript',
-      'Built interactive visual instruction stepper helping engineers learn bytecode execution'
+      'Engineered an offline-first personal budgeting app using integer-cent accounting to eliminate floating-point rounding bugs',
+      'Built a flexible CSV import mapper with fingerprint deduplication and rule-based auto-categorization',
     ],
-    tags: ['TypeScript', 'Compilers & Interpreters', 'WebAssembly', 'Bytecode', 'Runtimes'],
+    tags: ['TypeScript', 'Personal Finance & Budgeting', 'Local-First', 'React', 'PWA'],
     isBookmarked: false,
-    createdAt: '2026-10-05'
+    createdAt: '2026-10-04',
   },
   {
-    id: 'zig-async-reverse-proxy',
-    title: 'Kite: Zero-Allocation HTTP/2 Reverse Proxy',
-    tagline: 'High-performance HTTP/2 & WebSocket edge proxy with epoll event loop and hot-reloading in Zig.',
-    language: 'Zig',
-    domain: 'Networking Protocols',
+    id: 'canvaspulse-collab-ts',
+    title: 'CanvasPulse: Real-Time Markdown & Diagram Workspace',
+    tagline: 'A collaborative note and diagram studio combining live Markdown editing, Mermaid flowcharts, instant share links, and offline sync.',
+    language: 'TypeScript',
+    domain: 'Real-Time & Collaborative Apps',
     complexity: 'Advanced',
-    estimatedHours: '40-55 hours',
+    estimatedHours: '30-45 hours',
     problemStatement:
-      'NGINX and Envoy are powerful but complex codebases to study. Building a reverse proxy in Zig showcases explicit memory allocators, io_uring / epoll, and HTTP/2 HPACK header compression.',
-    techStack: {
-      language: 'Zig 0.13',
-      framework: 'Standard Library std.net / std.os',
-      database: 'In-memory routing Trie',
-      protocols: ['HTTP/1.1', 'HTTP/2', 'WebSocket', 'TCP'],
-      libraries: ['std.posix', 'std.crypto']
-    },
+      'Product specs and design docs often split text in one app and diagrams in another, making them drift out of sync. CanvasPulse keeps prose, live diagrams, and inline comments together in a fast multiplayer editor.',
     coreArchitecture:
-      'Single-threaded asynchronous event loop using Linux io_uring / epoll. Uses Zig ArenaAllocator for request scopes and pooled fixed-size ring buffers to eliminate dynamic heap allocations in the hot path.',
+      'A React + TypeScript web app powered by Yjs CRDT documents synced over WebSockets, live split-pane Markdown + Mermaid rendering, presence cursors, and local IndexedDB caching for offline edits.',
+    techStack: {
+      language: 'TypeScript 5.8',
+      framework: 'React + Express WebSocket Server',
+      database: 'SQLite / IndexedDB snapshot persistence',
+      protocols: ['WebSockets', 'Yjs CRDT Sync'],
+      libraries: ['yjs', 'codemirror', 'mermaid', 'tailwindcss'],
+    },
     architectureFlow: [
-      'Client initiates TLS handshake on port 443 with ALPN negotiation ("h2")',
-      'Kite multiplexes incoming HTTP/2 binary frames on single TCP socket',
-      'HPACK decoder decompresses header block into static buffer',
-      'Radix-tree router selects healthy upstream server based on consistent hashing',
-      'Zero-copy splice() pipes request payload directly to upstream backend socket',
-      'Response streamed back with streaming gzip compression'
+      'User creates or opens a room link and starts editing immediately (even offline)',
+      'Editor mutations apply to a local Yjs document and render live Markdown + Mermaid previews',
+      'WebSocket sync server broadcasts minimal delta updates and cursor presence to teammates',
+      'Snapshot history captures named versions so teams can compare or restore earlier drafts',
+      'Finished docs export cleanly as standalone Markdown or bundled HTML/SVG',
     ],
     keyChallenges: [
       {
-        title: 'HPACK Dynamic Table Memory Management',
-        description: 'Preventing memory amplification attacks via malicious HTTP/2 header table sizing.',
-        solutionHint: 'Enforce strict 4096-byte dynamic table ceilings and LRU eviction policy.'
+        title: 'Smooth Rendering of Large Mermaid Diagrams',
+        description: 'Re-parsing complex diagrams on every keystroke causes typing lag and flicker.',
+        solutionHint: 'Debounce diagram compilation per fenced block and retain the last valid SVG while syntax is mid-edit.',
       },
       {
-        title: 'Zero-Allocation Splicing on Linux',
-        description: 'Piping data between client and upstream without copying into user-space memory.',
-        solutionHint: 'Use splice() and vmsplice() system calls with Linux pipe buffers.'
+        title: 'Clean Reconnection After Offline Edits',
+        description: 'Users on flaky Wi-Fi expect edits to merge seamlessly without losing work.',
+        solutionHint: 'Persist Yjs updates in IndexedDB locally and resync state vectors automatically on reconnect.',
       },
-      {
-        title: 'Zero-Downtime Configuration Reload',
-        description: 'Reloading routing tables and SSL certificates without dropping active connections.',
-        solutionHint: 'Pass listening socket file descriptor across fork/exec using SO_REUSEPORT and unix socket.'
-      }
     ],
     mvpPhases: [
       {
         phase: 'Phase 1',
-        name: 'TCP Epoll Event Loop & HTTP/1.1 Proxy',
-        duration: '2 Weeks',
-        goals: ['Non-blocking sockets', 'epoll / kqueue abstraction', 'Basic round-robin forwarding'],
-        deliverables: ['Working HTTP/1.1 reverse proxy passing 100K requests in wrk benchmark']
+        name: 'Split-Pane Markdown & Diagram Editor',
+        duration: '1 Week',
+        goals: ['CodeMirror editor', 'Live Mermaid block preview', 'Local draft saving'],
+        deliverables: ['Responsive split-pane Markdown + diagram editor'],
       },
       {
         phase: 'Phase 2',
-        name: 'HTTP/2 Frame Parser & Multiplexing',
-        duration: '2-3 Weeks',
-        goals: ['Frame types (HEADERS, DATA, SETTINGS, PING)', 'Stream state machine', 'HPACK'],
-        deliverables: ['Full HTTP/2 multiplexing proxying 10 streams over 1 TCP connection']
+        name: 'Multiplayer Sync & Presence',
+        duration: '2 Weeks',
+        goals: ['Yjs WebSocket room server', 'Live collaborator cursors', 'Offline reconnect sync'],
+        deliverables: ['Real-time collaborative rooms with presence indicators'],
       },
       {
         phase: 'Phase 3',
-        name: 'Health Checks & Metrics',
-        duration: '1-2 Weeks',
-        goals: ['Passive/active health checks', 'Latency percentile histogram', 'Prometheus exporter'],
-        deliverables: ['Production-ready binary with zero leak verification in Zig testing allocator']
-      }
+        name: 'Version Snapshots & Export',
+        duration: '1 Week',
+        goals: ['Named version history', 'Shareable read-only links', 'Markdown/SVG export'],
+        deliverables: ['Polished workspace with version restore and clean exports'],
+      },
     ],
     learningOutcomes: [
-      'Zig explicit allocator ergonomics: GeneralPurposeAllocator vs ArenaAllocator vs FixedBufferAllocator',
-      'OS event notifications (epoll, io_uring) and asynchronous socket programming',
-      'HTTP/2 binary framing protocol, stream prioritization, and flow control windows',
-      'Zero-copy Linux kernel features (splice, sendfile, SO_REUSEPORT)'
+      'Building conflict-free collaborative editors using CRDTs (Yjs) and WebSockets',
+      'Debouncing expensive preview rendering while keeping editor input crisp at 60fps',
+      'Designing shareable room permissions, presence UI, and offline-resilient web apps',
     ],
     interviewTalkingPoints: [
-      'Architected reverse proxy in Zig maintaining steady 120,000 req/sec with zero dynamic allocations in request path',
-      'Designed memory leak test suite leveraging Zig built-in leak detection across 1M simulated connections',
-      'Demonstrated master-level understanding of HTTP/2 multiplexing stream transitions'
+      'Shipped a real-time Markdown and Mermaid workspace with offline-first CRDT sync and live collaborator presence',
+      'Eliminated preview flicker on invalid mid-edit diagram syntax by caching last-known-good SVGs per block',
     ],
-    tags: ['Zig', 'Networking Protocols', 'HTTP/2', 'Reverse Proxy', 'Low Latency', 'Linux'],
+    tags: ['TypeScript', 'Real-Time & Collaborative Apps', 'WebSockets', 'CRDT', 'Markdown'],
     isBookmarked: false,
-    createdAt: '2026-10-06'
-  }
+    createdAt: '2026-10-05',
+  },
+  {
+    id: 'chronogrid-game-gdscript',
+    title: 'ChronoGrid: Daily Seeded Tactical Puzzle Game',
+    tagline: 'A snappy turn-based 2D grid tactics game in Godot with deterministic daily puzzle seeds, instant undo/replay, and a built-in level editor.',
+    language: 'GDScript',
+    domain: '2D & Indie Games',
+    complexity: 'Intermediate',
+    estimatedHours: '25-40 hours',
+    problemStatement:
+      'Bite-sized tactical games shine when every player can compare solutions on the same daily puzzle and create custom challenges. ChronoGrid blends crisp telegraphing, zero-RNG tactical combat, and shareable puzzle codes.',
+    coreArchitecture:
+      'A Godot 4 project separating pure turn-resolution logic (`BoardState` + command stack for instant undo/replay) from animated tilemap visuals, juice/audio feedback, and a JSON level pack serializer.',
+    techStack: {
+      language: 'GDScript (Godot 4)',
+      framework: 'Godot Engine 4.x',
+      database: 'Local JSON save & daily seed archive',
+      protocols: ['Shareable Base64 Level Codes', 'JSON Replay Log'],
+      libraries: ['Godot TileMapLayer', 'Tween Animation', 'Seeded RandomNumberGenerator'],
+    },
+    architectureFlow: [
+      'Player starts the daily seeded board or loads a custom puzzle code',
+      'Enemy intents telegraph clearly on the grid before the player commits each turn',
+      'Player actions push reversible Command objects onto the turn stack for instant undo',
+      'Turn resolver animates knockbacks, chain reactions, and hazards step by step',
+      'Victory screen records turn count and exports a compact spoiler-free share card and replay',
+    ],
+    keyChallenges: [
+      {
+        title: 'Guaranteed Solvable Daily Puzzles',
+        description: 'Purely random procedural boards can spawn unwinnable layouts that frustrate players.',
+        solutionHint: 'Generate boards using curated room templates and run a lightweight BFS solver check before accepting a seed.',
+      },
+      {
+        title: 'Decoupling Animations From Turn Logic',
+        description: 'Tying rules directly to sprite animations creates race conditions during rapid clicks or undo.',
+        solutionHint: 'Resolve pure board state transitions synchronously into an event queue, then play animations from that queue.',
+      },
+    ],
+    mvpPhases: [
+      {
+        phase: 'Phase 1',
+        name: 'Core Grid Rules & Undo Stack',
+        duration: '1-2 Weeks',
+        goals: ['Tile grid & movement', 'Telegraphed enemy actions', 'Command-pattern undo'],
+        deliverables: ['Playable 5-level vertical slice with instant undo'],
+      },
+      {
+        phase: 'Phase 2',
+        name: 'Daily Seed Generator & Game Feel',
+        duration: '1-2 Weeks',
+        goals: ['Seeded daily boards', 'Knockback animations & sound effects', 'Spoiler-free share summary'],
+        deliverables: ['Daily puzzle mode with juicy feedback and audio'],
+      },
+      {
+        phase: 'Phase 3',
+        name: 'Level Editor & Web Export',
+        duration: '1 Week',
+        goals: ['In-game level editor', 'Shareable puzzle codes', 'HTML5 / desktop builds'],
+        deliverables: ['Playable web build with custom puzzle creator'],
+      },
+    ],
+    learningOutcomes: [
+      'Separating pure game simulation from rendering using the Command pattern',
+      'Deterministic seeded procedural generation and puzzle solvability checks',
+      'Polishing 2D game feel with clear telegraphing, tweens, and responsive controls',
+    ],
+    interviewTalkingPoints: [
+      'Architected a deterministic turn-based puzzle engine with O(1) undo/replay by modeling actions as pure state commands',
+      'Added an automated solver validator so daily seeded puzzles are guaranteed fair and solvable',
+    ],
+    tags: ['GDScript', '2D & Indie Games', 'Godot', 'Tactics', 'Level Editor'],
+    isBookmarked: false,
+    createdAt: '2026-10-06',
+  },
 ];

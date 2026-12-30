@@ -3,7 +3,7 @@ import { Navbar, ActiveTab } from './components/Navbar';
 import { GeneratorView } from './components/GeneratorView';
 import { RefinerView, RefinementMode } from './components/RefinerView';
 import { RepositoryView } from './components/RepositoryView';
-import { ArchitectureView } from './components/ArchitectureView';
+import { ProjectTimelineView } from './components/ProjectTimelineView';
 import { ChatbotView } from './components/ChatbotView';
 import {
   IdeasView,
@@ -31,11 +31,11 @@ import { User } from 'firebase/auth';
 import { initAuth, googleSignIn, logout } from './lib/auth';
 
 const REFINER_MODE_TITLES: Record<RefinementMode, string> = {
-  starter_code: 'Refining Starter Code',
-  sql_schema: 'Refining PostgreSQL DDL',
-  pitfalls_edge_cases: 'Analyzing Failure Modes',
-  implementation_roadmap: 'Building Engineering Plan',
-  interview_defense: 'Drafting Interview Defense',
+  starter_code: 'Drafting Starter Code',
+  sql_schema: 'Designing Data Model',
+  pitfalls_edge_cases: 'Analyzing Edge Cases',
+  implementation_roadmap: 'Building Step-by-Step Plan',
+  interview_defense: 'Drafting Launch & Portfolio Kit',
   custom_query: 'Running Custom Inquiry',
 };
 
@@ -44,7 +44,7 @@ function createInitialChatMessages(model = DEFAULT_GEMINI_MODEL): ChatMessage[] 
     {
       id: 'init-1',
       role: 'model',
-      content: `Hello! I am your IdeaFactory Systems Architect assistant, powered by ${DEFAULT_GEMINI_DISPLAY_NAME}.\n\nI can help you:\n- Dissect difficult distributed systems protocols (Raft, Paxos, 2PC)\n- Design lock-free data structures, LSM-Trees, and zero-copy pipelines\n- Draft idiomatic Rust traits, Go channels, or Zig memory allocators\n- Simulate tough technical interview questions on your chosen project\n\nHow can we engineer your system today?`,
+      content: `Hello! I am your IdeaFactory Co-Builder assistant, powered by ${DEFAULT_GEMINI_DISPLAY_NAME}.\n\nI can help you:\n- Scope realistic MVPs for dev tools, web apps, AI workflows, everyday utilities, or indie games\n- Design clean APIs, CLI ergonomics, data models, and intuitive UI flows\n- Draft starter scaffolds, tests, and work through tricky edge cases\n- Prepare clear demos, READMEs, and portfolio talking points\n\nWhat are we building today?`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       modelUsed: model,
     },
@@ -78,7 +78,7 @@ export default function App() {
   const [refinementError, setRefinementError] = useState('');
 
   // Chat tab state lives here so in-flight turns & history survive tab switches.
-  const [chatRole, setChatRole] = useState<ChatRole>('system_architect');
+  const [chatRole, setChatRole] = useState<ChatRole>('product_strategist');
   const [chatModel, setChatModel] = useState<string>(DEFAULT_GEMINI_MODEL);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() =>
     createInitialChatMessages(DEFAULT_GEMINI_MODEL)
@@ -410,7 +410,7 @@ export default function App() {
       tab: 'chat',
       kind: 'chat-reply',
       hintDetail: roleSnapshot,
-      title: 'AI Architect reply',
+      title: 'Co-Builder reply',
       model: modelSnapshot,
       onRetry: () => handleRetryLastChat(),
       run: (signal) =>
@@ -483,7 +483,7 @@ export default function App() {
         id: `init-${Date.now()}`,
         role: 'model',
         content:
-          'Conversation reset. I am ready to review architectures, inspect memory layouts, or draft code blueprints with you.',
+          'Conversation reset. I am ready to brainstorm features, design clean APIs or workflows, and draft starter code with you.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         modelUsed: chatModel,
       },
@@ -506,7 +506,7 @@ export default function App() {
 
   // Only show status dialogs belonging to the active page; switching back restores them.
   const activeTabRequests =
-    activeTab !== 'architecture' ? tracker.getTabRequests(activeTab) : [];
+    activeTab !== 'roadmap' ? tracker.getTabRequests(activeTab) : [];
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-emerald-500/30 selection:text-emerald-200">
@@ -611,8 +611,8 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'architecture' && (
-          <ArchitectureView
+        {activeTab === 'roadmap' && (
+          <ProjectTimelineView
             ideas={ideas}
             currentIdea={currentIdea}
             onSelectIdea={(selected) => setCurrentIdea(selected)}
@@ -685,15 +685,11 @@ export default function App() {
           <div className="flex items-center gap-2">
             <span className="font-semibold text-slate-300">IdeaFactory</span>
             <span>—</span>
-            <span>Software Concept Engine & Technical Spec Repository</span>
+            <span>App &amp; Dev Tools Idea Generator &amp; Project Planner</span>
           </div>
 
           <div className="flex items-center gap-4 text-[11px] font-mono text-slate-400">
             <span>Powered by {llmLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span>Model Context Protocol (MCP)</span>
-            <span aria-hidden="true">·</span>
-            <span>PostgreSQL</span>
           </div>
         </div>
       </footer>

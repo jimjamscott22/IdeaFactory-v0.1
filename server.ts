@@ -83,10 +83,10 @@ app.post('/api/generate-idea', async (req: Request, res: Response) => {
           type: Type.OBJECT,
           properties: {
             title: { type: Type.STRING, description: 'Catchy, realistic project name and subtitle' },
-            tagline: { type: Type.STRING, description: 'One-sentence compelling technical elevator pitch' },
-            estimatedHours: { type: Type.STRING, description: 'Realistic engineering time estimate, e.g. 35-50 hours' },
-            problemStatement: { type: Type.STRING, description: 'Concrete real-world pain point or computer science challenge' },
-            coreArchitecture: { type: Type.STRING, description: 'Detailed high-level architectural design description' },
+            tagline: { type: Type.STRING, description: 'One-sentence compelling product or tool elevator pitch' },
+            estimatedHours: { type: Type.STRING, description: 'Realistic build time estimate, e.g. 20-35 hours' },
+            problemStatement: { type: Type.STRING, description: 'Concrete real-world pain point or workflow gap the project solves' },
+            coreArchitecture: { type: Type.STRING, description: 'Clear high-level app structure and technical design description' },
             techStack: {
               type: Type.OBJECT,
               properties: {
@@ -164,12 +164,12 @@ app.post('/api/generate-idea', async (req: Request, res: Response) => {
     const parsed = JSON.parse(response.text || '{}');
     const newIdea: IdeaItem = {
       id: `idea-${Date.now()}`,
-      title: parsed.title || `${language} ${domain} System`,
+      title: parsed.title || `${language} ${domain} App`,
       tagline: parsed.tagline || '',
       language,
       domain,
       complexity,
-      estimatedHours: parsed.estimatedHours || '40 hours',
+      estimatedHours: parsed.estimatedHours || '25 hours',
       problemStatement: parsed.problemStatement || '',
       coreArchitecture: parsed.coreArchitecture || '',
       techStack: parsed.techStack || { language, protocols: [], libraries: [] },
@@ -301,7 +301,7 @@ app.post('/api/refine-idea', async (req: Request, res: Response) => {
 
     if (!llm) {
       return res.json({
-        content: `### Refinement Specification: ${idea?.title}\n\n*Note: Running in offline simulation mode.*\n\n**Key Architecture Highlight:**\n- Primary language: ${idea?.language}\n- Target Domain: ${idea?.domain}\n\n1. Establish robust zero-copy memory buffers.\n2. Implement crash recovery with strict checksum validation.\n3. Validate concurrency limits under simulated network jitter.`,
+        content: `### Refinement Blueprint: ${idea?.title}\n\n*Note: Running in offline demo mode.*\n\n**Key Design Highlights:**\n- Primary language: ${idea?.language}\n- App Domain: ${idea?.domain}\n\n1. Separate core app logic from the CLI/UI layer so features stay easy to test.\n2. Add clear schema validation and friendly error messages for user inputs and configs.\n3. Ship a focused vertical slice first with automated smoke tests and sample fixtures.`,
       });
     }
 
@@ -324,20 +324,20 @@ app.post('/api/refine-idea', async (req: Request, res: Response) => {
 });
 
 // ----------------------------------------------------
-// 3. API: Multi-turn Chat using Gemini Helium
+// 3. API: Multi-turn Chat
 // ----------------------------------------------------
 app.post('/api/chat', async (req: Request, res: Response) => {
   try {
     const {
       messages = [],
-      role = 'system_architect',
+      role = 'product_strategist',
       currentIdeaContext = null,
       model = DEFAULT_GEMINI_MODEL,
     } = req.body;
 
     if (!llm) {
       return res.json({
-        reply: `Hello! I am your IdeaFactory Architect assistant. (Running in local simulation mode). You asked about: "${messages[messages.length - 1]?.content || 'software architecture'}". To get real-time AI responses, configure GEMINI_API_KEY (or LLM_PROVIDER=lmstudio) in the environment.`,
+        reply: `Hello! I am your IdeaFactory Co-Builder assistant. (Running in local demo mode). You asked about: "${messages[messages.length - 1]?.content || 'your project idea'}". To get live AI responses, configure GEMINI_API_KEY (or LLM_PROVIDER=lmstudio) in the environment.`,
       });
     }
 
@@ -414,7 +414,7 @@ app.post('/api/ideas/import', (req: Request, res: Response) => {
         raw.isDraft ||
           (!raw.problemStatement && (!Array.isArray(raw.mvpPhases) || raw.mvpPhases.length === 0))
       );
-      const language = raw.language || 'Rust';
+      const language = raw.language || 'TypeScript';
       const domain = raw.domain || 'CLI & DevTools';
       const complexity = raw.complexity || 'Intermediate';
 
@@ -425,14 +425,14 @@ app.post('/api/ideas/import', (req: Request, res: Response) => {
         language,
         domain,
         complexity,
-        estimatedHours: typeof raw.estimatedHours === 'string' && raw.estimatedHours.trim() ? raw.estimatedHours.trim() : '25-40 hours',
+        estimatedHours: typeof raw.estimatedHours === 'string' && raw.estimatedHours.trim() ? raw.estimatedHours.trim() : '20-35 hours',
         problemStatement: typeof raw.problemStatement === 'string' && raw.problemStatement.trim() ? raw.problemStatement.trim() : title,
-        coreArchitecture: typeof raw.coreArchitecture === 'string' && raw.coreArchitecture.trim() ? raw.coreArchitecture.trim() : 'Architecture breakdown in progress.',
+        coreArchitecture: typeof raw.coreArchitecture === 'string' && raw.coreArchitecture.trim() ? raw.coreArchitecture.trim() : 'Design breakdown in progress.',
         techStack: {
           language: raw.techStack?.language || language,
           framework: raw.techStack?.framework,
           database: raw.techStack?.database,
-          protocols: Array.isArray(raw.techStack?.protocols) ? raw.techStack.protocols : ['HTTP/REST'],
+          protocols: Array.isArray(raw.techStack?.protocols) ? raw.techStack.protocols : ['REST / JSON'],
           libraries: Array.isArray(raw.techStack?.libraries) ? raw.techStack.libraries : [],
         },
         architectureFlow: Array.isArray(raw.architectureFlow) ? raw.architectureFlow : [],
@@ -518,123 +518,6 @@ app.post('/api/ideas/import', (req: Request, res: Response) => {
 
 
 // ----------------------------------------------------
-// 5. API: Model Context Protocol (MCP) Simulator
-// ----------------------------------------------------
-app.post('/api/mcp-invoke', (req: Request, res: Response) => {
-  const { tool, params } = req.body;
-
-  switch (tool) {
-    case 'list_ideas': {
-      const limit = params?.limit || 10;
-      const results = repository.slice(0, limit).map((i) => ({
-        id: i.id,
-        title: i.title,
-        language: i.language,
-        domain: i.domain,
-        complexity: i.complexity,
-      }));
-      return res.json({
-        tool,
-        status: 'success',
-        result: { count: results.length, ideas: results },
-      });
-    }
-
-    case 'search_by_stack': {
-      const lang = (params?.language || '').toLowerCase();
-      const domain = (params?.domain || '').toLowerCase();
-      const matches = repository.filter((i) => {
-        const matchLang = !lang || i.language.toLowerCase().includes(lang);
-        const matchDomain = !domain || i.domain.toLowerCase().includes(domain);
-        return matchLang && matchDomain;
-      });
-      return res.json({
-        tool,
-        status: 'success',
-        result: { count: matches.length, matches },
-      });
-    }
-
-    case 'check_duplicates': {
-      const title = (params?.title || '').toLowerCase();
-      const duplicate = repository.find((i) => i.title.toLowerCase().includes(title));
-      return res.json({
-        tool,
-        status: 'success',
-        result: {
-          hasDuplicate: !!duplicate,
-          similarIdea: duplicate ? { id: duplicate.id, title: duplicate.title } : null,
-        },
-      });
-    }
-
-    case 'get_idea_by_id': {
-      const match = repository.find((i) => i.id === params?.id);
-      if (!match) {
-        return res.status(404).json({ tool, status: 'error', error: 'Idea not found' });
-      }
-      return res.json({ tool, status: 'success', result: match });
-    }
-
-    default:
-      return res.status(400).json({ tool, status: 'error', error: `Unknown tool: ${tool}` });
-  }
-});
-
-// ----------------------------------------------------
-// 6. API: Simulated PostgreSQL Relational Query Runner
-// ----------------------------------------------------
-app.post('/api/simulate-sql', (req: Request, res: Response) => {
-  const { query = '' } = req.body;
-  const q = query.trim().toLowerCase();
-
-  if (q.includes('select') && q.includes('from ideas')) {
-    const rows = repository.slice(0, 10).map((item, idx) => ({
-      id: idx + 1,
-      uuid: item.id,
-      title: item.title,
-      language: item.language,
-      domain: item.domain,
-      complexity: item.complexity,
-      created_at: item.createdAt,
-    }));
-    return res.json({
-      rows,
-      rowCount: rows.length,
-      fields: ['id', 'uuid', 'title', 'language', 'domain', 'complexity', 'created_at'],
-      executionTimeMs: 1.4,
-    });
-  }
-
-  if (q.includes('select') && q.includes('count')) {
-    return res.json({
-      rows: [{ count: repository.length }],
-      rowCount: 1,
-      fields: ['count'],
-      executionTimeMs: 0.8,
-    });
-  }
-
-  if (q.includes('select') && q.includes('from tags')) {
-    const allTags = Array.from(new Set(repository.flatMap((i) => i.tags)));
-    const rows = allTags.map((tag, idx) => ({ id: idx + 1, name: tag, usage_count: Math.floor(Math.random() * 8) + 1 }));
-    return res.json({
-      rows,
-      rowCount: rows.length,
-      fields: ['id', 'name', 'usage_count'],
-      executionTimeMs: 1.1,
-    });
-  }
-
-  return res.json({
-    rows: repository.slice(0, 5).map((i) => ({ title: i.title, language: i.language, complexity: i.complexity })),
-    rowCount: 5,
-    fields: ['title', 'language', 'complexity'],
-    executionTimeMs: 1.2,
-  });
-});
-
-// ----------------------------------------------------
 // Setup Vite in Dev or Static Serving in Prod
 // ----------------------------------------------------
 const isProd = process.env.NODE_ENV === 'production';
@@ -666,7 +549,7 @@ async function startServer() {
   });
 }
 
-if (process.env.NODE_ENV !== 'test') {
+if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
   startServer();
 }
 

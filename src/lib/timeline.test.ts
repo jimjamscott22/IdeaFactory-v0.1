@@ -32,9 +32,9 @@ describe('parseDurationString', () => {
 });
 
 describe('buildIdeaTimeline', () => {
-  it('computes cumulative proportional phase bars for RaftSync seed idea', () => {
-    const raft = SEED_IDEAS[0];
-    const schedule = buildIdeaTimeline(raft);
+  it('computes cumulative proportional phase bars for EnvGuard seed idea', () => {
+    const envGuard = SEED_IDEAS[0];
+    const schedule = buildIdeaTimeline(envGuard);
 
     expect(schedule.unit).toBe('Week');
     expect(schedule.totalDuration).toBe(7); // 2 + 3 + 2
@@ -160,7 +160,7 @@ describe('milestone progress mutations and Markdown export', () => {
     const md = formatTimelineAsMarkdown(idea, schedule);
     expect(md).toContain(`# ${idea.title} — Project Timeline & Milestones`);
     expect(md).toContain('Total Roadmap Span:** 7 Weeks');
-    expect(md).toContain('- [x] Binary write-ahead log file');
-    expect(md).toContain('- [ ] In-memory SkipList or B-Tree');
+    expect(md).toContain('- [x] envguard check command');
+    expect(md).toContain('- [ ] Schema validation engine');
   });
 });
