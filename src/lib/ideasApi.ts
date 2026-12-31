@@ -1,4 +1,5 @@
 import type { GenerateIdeasRequest, IdeaItem, IdeaSketch } from '../types/idea';
+import type { LlmStatusResponse, LmStudioModelsResponse } from './models';
 import { buildExpandPrompt, type ExpandSource } from './sketches';
 
 export interface GenerateIdeasResult {
@@ -15,6 +16,22 @@ async function errorMessage(res: Response, fallback: string): Promise<string> {
   } catch {
     return fallback;
   }
+}
+
+export async function fetchLlmStatus(signal?: AbortSignal): Promise<LlmStatusResponse> {
+  const res = await fetch('/api/llm-status', { signal });
+  if (!res.ok) {
+    throw new Error(await errorMessage(res, `Failed to check LLM status (${res.status})`));
+  }
+  return res.json();
+}
+
+export async function fetchLmStudioModels(signal?: AbortSignal): Promise<LmStudioModelsResponse> {
+  const res = await fetch('/api/lmstudio/models', { signal });
+  if (!res.ok) {
+    throw new Error(await errorMessage(res, `Failed to fetch LM Studio models (${res.status})`));
+  }
+  return res.json();
 }
 
 export async function requestIdeas(

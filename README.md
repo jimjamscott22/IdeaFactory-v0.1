@@ -95,7 +95,10 @@ Configured Gemini model IDs:
    # LMSTUDIO_MODEL="your-loaded-model-id"
    ```
 
-3. Restart the app. The header status badge will show `LM Studio · <model>` when reachable.
+3. Restart the app. When LM Studio is active, IdeaFactory switches all model pickers (in the top navigation bar, **Ideas**, **Spec Builder**, **Refiner**, and **Co-Builder Chat**) to a dedicated **LM Studio model switcher**—completely separate from the Gemini model picker—with:
+   - Live model discovery from your local LM Studio server (grouping **Loaded** and **Downloaded** chat/vision models while filtering out embeddings)
+   - One-click **Refresh** to pick up newly loaded models without restarting
+   - Optional **Custom Model ID** input and an **Auto** mode that tracks whichever model is loaded in LM Studio
 
 ---
 
@@ -159,7 +162,8 @@ All endpoints speak JSON and are served by `server.ts`:
 | `POST` | `/api/generate-idea` | Generate a complete project specification and save it to the catalog. |
 | `POST` | `/api/refine-idea` | Refine an existing idea (`starter_code`, `sql_schema`, `pitfalls_edge_cases`, `implementation_roadmap`, `interview_defense`, or `custom_query`). |
 | `POST` | `/api/chat` | Multi-turn co-builder chat with role (`product_strategist`, `tech_lead`, `code_reviewer`, `launch_coach`) and optional project context. |
-| `GET` | `/api/llm-status` | Return active provider (`gemini`, `lmstudio`, or `demo`) and readiness status. |
+| `GET` | `/api/llm-status` | Return active provider (`gemini`, `lmstudio`, or `demo`), readiness status, and discovered LM Studio models. |
+| `GET` | `/api/lmstudio/models` | Refresh and return available chat/vision models from the configured LM Studio server. |
 | `GET` | `/api/ideas` | List all ideas in the current in-memory catalog. |
 | `POST` | `/api/ideas` | Add a new idea or draft to the catalog. |
 | `POST` | `/api/ideas/import` | Batch import/restore ideas (`merge`, `append`, or `replace`). |
@@ -194,7 +198,10 @@ All endpoints speak JSON and are served by `server.ts`:
 │   │   ├── IdeaDetailModal.tsx   # Full specification modal & Markdown export
 │   │   ├── RequestActivityBar.tsx # Active generation status bar
 │   │   ├── MarkdownContent.tsx   # Markdown renderer for AI outputs
-│   │   └── Navbar.tsx            # Top navigation bar and provider status
+│   │   ├── GeminiModelPicker.tsx # Dedicated Google Gemini model picker
+│   │   ├── LmStudioModelPicker.tsx # Dedicated LM Studio model switcher with refresh & custom ID
+│   │   ├── ModelPicker.tsx       # Provider-aware router between Gemini and LM Studio pickers
+│   │   └── Navbar.tsx            # Top navigation bar, provider badge, and LM Studio switcher
 │   ├── data/
 │   │   ├── seedIdeas.ts          # Starter app & dev-tools catalog (6 projects)
 │   │   └── demoSketches.ts       # Offline demo pool (48 ideas across 16 domains)

@@ -20,7 +20,7 @@ import {
   normalizeGenerateIdeasRequest,
   parseSketches,
 } from './src/lib/sketches.ts';
-import { createLlmClient, DEFAULT_GEMINI_MODEL } from './src/lib/llm.ts';
+import { createLlmClient } from './src/lib/llm.ts';
 
 dotenv.config();
 
@@ -43,15 +43,33 @@ app.get('/api/llm-status', async (_req: Request, res: Response) => {
   res.json(llm ? await llm.status() : { provider: 'demo', label: 'Demo mode' });
 });
 
+app.get('/api/lmstudio/models', async (_req: Request, res: Response) => {
+  if (!llm || llm.provider !== 'lmstudio') {
+    return res.json({
+      provider: llm?.provider ?? 'demo',
+      reachable: false,
+      models: [],
+    });
+  }
+
+  const status = await llm.status();
+  res.json({
+    provider: 'lmstudio',
+    reachable: Boolean(status.reachable),
+    defaultModel: status.model,
+    models: status.models ?? [],
+  });
+});
+
 // ----------------------------------------------------
-// 1. API: Generate Idea using Gemini Helium
+// 1. API: Generate Idea
 // ----------------------------------------------------
 app.post('/api/generate-idea', async (req: Request, res: Response) => {
   try {
     const {
       customPrompt = '',
       constraints = [],
-      model = DEFAULT_GEMINI_MODEL,
+      model,
     } = req.body;
     const { system, userPrompt, language, complexity, domain } = buildGenerateIdeaPrompts({
       language: req.body?.language,
@@ -231,7 +249,9 @@ app.post('/api/generate-ideas', async (req: Request, res: Response) => {
     const maxAttempts = ideasReq.count > MAX_PER_CALL ? 5 : 3;
     let sketches: ReturnType<typeof parseSketches> = [];
     let avoidTitles = [...ideasReq.avoidTitles];
-    let responseModel = ideasReq.model ?? DEFAULT_SKETCH_MODEL;
+    const requestedSketchModel =
+      llm.provider === 'lmstudio' ? ideasReq.model : (ideasReq.model ?? DEFAULT_SKETCH_MODEL);
+    let responseModel = requestedSketchModel ?? '';
 
     for (let attempt = 0; attempt < maxAttempts && sketches.length < ideasReq.count; attempt++) {
       const angle = SKETCH_ANGLES[Math.floor(Math.random() * SKETCH_ANGLES.length)];
@@ -255,7 +275,7 @@ app.post('/api/generate-ideas', async (req: Request, res: Response) => {
           schemaName: 'idea_sketches',
           schema: sketchSchema,
         },
-        ideasReq.model ?? DEFAULT_SKETCH_MODEL
+        requestedSketchModel
       );
       responseModel = response.model;
 
@@ -296,7 +316,7 @@ app.post('/api/refine-idea', async (req: Request, res: Response) => {
       idea,
       refinementType = 'architecture_flow',
       customQuestion = '',
-      model = DEFAULT_GEMINI_MODEL,
+      model,
     } = req.body;
 
     if (!llm) {
@@ -332,7 +352,7 @@ app.post('/api/chat', async (req: Request, res: Response) => {
       messages = [],
       role = 'product_strategist',
       currentIdeaContext = null,
-      model = DEFAULT_GEMINI_MODEL,
+      model,
     } = req.body;
 
     if (!llm) {

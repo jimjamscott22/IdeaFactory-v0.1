@@ -12,6 +12,8 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
+import type { ActiveLlmProvider } from '../lib/models';
+import { LmStudioModelPicker, type LmStudioPickerState } from './LmStudioModelPicker';
 
 export type ActiveTab = 'ideas' | 'generator' | 'refiner' | 'repository' | 'roadmap' | 'chat';
 
@@ -22,6 +24,8 @@ interface NavbarProps {
   onNewBrainstorm: () => void;
   hasActiveIdea: boolean;
   llmLabel: string;
+  llmProvider: ActiveLlmProvider;
+  lmStudio: LmStudioPickerState;
   user?: User | null;
   token?: string | null;
   onConnectDrive?: () => void;
@@ -35,6 +39,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onNewBrainstorm,
   hasActiveIdea,
   llmLabel,
+  llmProvider,
+  lmStudio,
   user,
   token,
   onConnectDrive,
@@ -91,8 +97,15 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div>
                 <span className="text-base font-semibold tracking-tight text-slate-100 flex items-center gap-1.5">
                   IdeaFactory
-                  <span className="text-[10px] font-mono text-emerald-400/90 uppercase tracking-widest px-1.5 py-0.5 rounded bg-emerald-950/50 border border-emerald-800/40">
-                    {llmLabel}
+                  <span
+                    className={`text-[10px] font-mono uppercase tracking-widest px-1.5 py-0.5 rounded border max-w-[160px] truncate ${
+                      llmProvider === 'lmstudio'
+                        ? 'text-cyan-300 bg-cyan-950/50 border-cyan-800/50'
+                        : 'text-emerald-400/90 bg-emerald-950/50 border-emerald-800/40'
+                    }`}
+                    title={llmLabel}
+                  >
+                    {llmProvider === 'lmstudio' ? 'LM Studio' : llmLabel}
                   </span>
                 </span>
                 <p className="text-[11px] text-slate-400 tracking-normal hidden sm:block">
@@ -130,6 +143,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Actions */}
           <div className="flex items-center space-x-2">
+            {llmProvider === 'lmstudio' && (
+              <LmStudioModelPicker lmStudio={lmStudio} variant="navbar" />
+            )}
             {user && token ? (
               <div className="flex items-center gap-1.5 bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 text-xs">
                 {user.photoURL ? (

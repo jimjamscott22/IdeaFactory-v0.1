@@ -35,9 +35,15 @@ import {
   PRIMARY_LANGUAGE_OPTIONS,
   isEverydayOrGameDomain,
 } from '../lib/sketches';
-import { DEFAULT_GEMINI_DISPLAY_NAME, DEFAULT_GEMINI_MODEL, GENERATOR_MODEL_OPTIONS } from '../lib/models';
+import {
+  DEFAULT_GEMINI_MODEL,
+  GENERATOR_MODEL_OPTIONS,
+  type ActiveLlmProvider,
+} from '../lib/models';
 import { formatIdeaAsMarkdown, formatIdeaAsGitHubIssue, downloadFile } from '../utils/export';
 import { SaveToDriveModal } from './SaveToDriveModal';
+import { ModelPicker } from './ModelPicker';
+import type { LmStudioPickerState } from './LmStudioModelPicker';
 
 import type { GenerateSpecPayload } from '../lib/ideasApi';
 
@@ -50,6 +56,9 @@ interface GeneratorViewProps {
   onOpenInChat: (idea: IdeaItem) => void;
   onToggleBookmark: (idea: IdeaItem) => void;
   isBookmarked: boolean;
+  llmProvider: ActiveLlmProvider;
+  providerLabel: string;
+  lmStudio: LmStudioPickerState;
   user?: User | null;
   token?: string | null;
   onAuthChange?: (user: User | null, token: string | null) => void;
@@ -84,6 +93,9 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
   onOpenInChat,
   onToggleBookmark,
   isBookmarked,
+  llmProvider,
+  providerLabel,
+  lmStudio,
   user,
   token,
   onAuthChange,
@@ -100,6 +112,11 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
   const [activeTab, setActiveTab] = useState<'overview' | 'flow' | 'challenges' | 'roadmap' | 'interview'>('overview');
   const [copiedStatus, setCopiedStatus] = useState('');
   const [showDriveModal, setShowDriveModal] = useState(false);
+
+  const activeModelDisplay =
+    llmProvider === 'lmstudio'
+      ? lmStudio.selectedModel || lmStudio.defaultModel || 'LM Studio (auto)'
+      : selectedModel;
 
   const isEverydayOrGame = isEverydayOrGameDomain(selectedDomain);
   const activeConstraintsList = isEverydayOrGame ? EVERYDAY_AND_GAMES_CONSTRAINTS : DEV_TOOLS_CONSTRAINTS;
@@ -156,7 +173,7 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
       domain: dom,
       customPrompt: pmt,
       constraints: effectiveConstraints,
-      model: selectedModel,
+      model: llmProvider === 'lmstudio' ? lmStudio.selectedModel : selectedModel,
     });
   };
 
@@ -176,7 +193,7 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
           <div className="flex items-center gap-2 text-xs font-mono text-emerald-400 mb-1.5 uppercase tracking-wider">
             <span>Spec Builder</span>
             <span>·</span>
-            <span>{DEFAULT_GEMINI_DISPLAY_NAME}</span>
+            <span>{providerLabel}</span>
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-100">
             Project Spec Builder
@@ -248,25 +265,19 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Column: Parameter Configuration Workbench */}
         <div className="lg:col-span-5 bg-slate-900/70 border border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
             <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider flex items-center gap-2">
               <Zap className="w-4 h-4 text-emerald-400" />
               Generation Parameters
             </h2>
-            <div className="flex items-center gap-1">
-              <span className="text-[11px] font-mono text-slate-400">Model:</span>
-              <select
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-                className="bg-slate-950 text-slate-200 border border-slate-800 rounded px-2 py-0.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-emerald-400"
-              >
-                {GENERATOR_MODEL_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <ModelPicker
+              provider={llmProvider}
+              geminiModel={selectedModel}
+              onChangeGeminiModel={setSelectedModel}
+              geminiOptions={GENERATOR_MODEL_OPTIONS}
+              lmStudio={lmStudio}
+              accent="emerald"
+            />
           </div>
 
           {/* Language Selection */}
@@ -476,8 +487,8 @@ export const GeneratorView: React.FC<GeneratorViewProps> = ({
                   Generating new {selectedLanguage} · {selectedDomain} specification…
                 </span>
               </div>
-              <span className="text-[11px] font-mono text-emerald-400/90 shrink-0">
-                {selectedModel}
+              <span className="text-[11px] font-mono text-emerald-400/90 shrink-0 max-w-[180px] truncate" title={activeModelDisplay}>
+                {activeModelDisplay}
               </span>
             </div>
           )}

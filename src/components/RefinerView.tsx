@@ -17,9 +17,11 @@ import {
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { IdeaItem } from '../types/idea';
-import { DEFAULT_GEMINI_DISPLAY_NAME } from '../lib/models';
+import { REFINER_MODEL_OPTIONS, type ActiveLlmProvider } from '../lib/models';
 import { downloadFile } from '../utils/export';
 import { SaveToDriveModal } from './SaveToDriveModal';
+import { ModelPicker } from './ModelPicker';
+import type { LmStudioPickerState } from './LmStudioModelPicker';
 
 export type RefinementMode =
   | 'sql_schema'
@@ -39,6 +41,11 @@ interface RefinerViewProps {
   setActiveMode: (mode: RefinementMode) => void;
   customQuestion: string;
   setCustomQuestion: (question: string) => void;
+  selectedModel: string;
+  setSelectedModel: (model: string) => void;
+  llmProvider: ActiveLlmProvider;
+  providerLabel: string;
+  lmStudio: LmStudioPickerState;
   isRefining: boolean;
   refinementResult: string;
   refinementError: string;
@@ -59,6 +66,11 @@ export const RefinerView: React.FC<RefinerViewProps> = ({
   setActiveMode,
   customQuestion,
   setCustomQuestion,
+  selectedModel,
+  setSelectedModel,
+  llmProvider,
+  providerLabel,
+  lmStudio,
   isRefining,
   refinementResult,
   refinementError,
@@ -151,7 +163,7 @@ export const RefinerView: React.FC<RefinerViewProps> = ({
           <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 mb-1.5 uppercase tracking-wider">
             <span>Spec Refiner</span>
             <span>·</span>
-            <span>{DEFAULT_GEMINI_DISPLAY_NAME}</span>
+            <span>{providerLabel}</span>
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-100 flex items-center gap-3">
             <span>Project Refiner</span>
@@ -161,26 +173,36 @@ export const RefinerView: React.FC<RefinerViewProps> = ({
           </p>
         </div>
 
-        {/* Target Idea Selector dropdown */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-400">Target Project:</span>
-          <select
-            value={idea.id}
-            onChange={(e) => {
-              const match = allIdeas.find((i) => i.id === e.target.value);
-              if (match) {
-                onSelectIdea(match);
-                onClearResult();
-              }
-            }}
-            className="bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-cyan-400 max-w-xs font-mono truncate"
-          >
-            {allIdeas.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.title} ({i.language})
-              </option>
-            ))}
-          </select>
+        {/* Target Idea & Model Pickers */}
+        <div className="flex flex-wrap items-center gap-3">
+          <ModelPicker
+            provider={llmProvider}
+            geminiModel={selectedModel}
+            onChangeGeminiModel={setSelectedModel}
+            geminiOptions={REFINER_MODEL_OPTIONS}
+            lmStudio={lmStudio}
+            accent="cyan"
+          />
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-slate-400">Target Project:</span>
+            <select
+              value={idea.id}
+              onChange={(e) => {
+                const match = allIdeas.find((i) => i.id === e.target.value);
+                if (match) {
+                  onSelectIdea(match);
+                  onClearResult();
+                }
+              }}
+              className="bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-cyan-400 max-w-xs font-mono truncate"
+            >
+              {allIdeas.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.title} ({i.language})
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -249,7 +271,7 @@ export const RefinerView: React.FC<RefinerViewProps> = ({
             <span>Custom Feature or Implementation Deep-Dive</span>
           </span>
           <span className="text-[11px] font-mono text-slate-400">
-            Powered by {DEFAULT_GEMINI_DISPLAY_NAME}
+            Powered by {providerLabel}
           </span>
         </label>
         <div className="flex gap-2">

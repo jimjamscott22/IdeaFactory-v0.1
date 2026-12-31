@@ -35,7 +35,9 @@ import {
   sketchToDraftIdea,
 } from '../lib/sketches';
 import { saveDraft } from '../lib/ideasApi';
-import { SKETCH_MODEL_OPTIONS } from '../lib/models';
+import { SKETCH_MODEL_OPTIONS, type ActiveLlmProvider } from '../lib/models';
+import { ModelPicker } from './ModelPicker';
+import type { LmStudioPickerState } from './LmStudioModelPicker';
 import { SketchCard } from './SketchCard';
 
 export interface IdeasOptions {
@@ -123,6 +125,8 @@ interface IdeasViewProps {
   onCancelGenerateIdeas: () => void;
   onSaveDraft: (draft: IdeaItem) => void;
   onExpandSketch: (sketch: IdeaSketch, model: string) => Promise<void>;
+  llmProvider: ActiveLlmProvider;
+  lmStudio: LmStudioPickerState;
 }
 
 export const IdeasView: React.FC<IdeasViewProps> = ({
@@ -136,6 +140,8 @@ export const IdeasView: React.FC<IdeasViewProps> = ({
   onCancelGenerateIdeas,
   onSaveDraft,
   onExpandSketch,
+  llmProvider,
+  lmStudio,
 }) => {
   const [showAllLanguages, setShowAllLanguages] = useState(false);
   const [domainGroupFilter, setDomainGroupFilter] = useState<DomainGroupFilter>('all');
@@ -222,20 +228,15 @@ export const IdeasView: React.FC<IdeasViewProps> = ({
             Pick a language, domain (dev tools, web apps, everyday utilities, or games), and custom batch size to generate fresh project ideas. Save favorites or expand any into a full spec.
           </p>
         </div>
-        <label className="flex items-center gap-1 text-[11px] font-mono text-slate-400">
-          <span>Model:</span>
-          <select
-            value={options.model}
-            onChange={(e) => updateOptions({ model: e.target.value })}
-            className="bg-slate-950 text-slate-200 border border-slate-800 rounded px-2 py-0.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-emerald-400"
-          >
-            {SKETCH_MODEL_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <ModelPicker
+          provider={llmProvider}
+          geminiModel={options.model}
+          onChangeGeminiModel={(model) => updateOptions({ model })}
+          geminiOptions={SKETCH_MODEL_OPTIONS}
+          lmStudio={lmStudio}
+          onBeforeLmStudioChange={onCancelGenerateIdeas}
+          accent="emerald"
+        />
       </div>
 
       {/* Parameter Workbench */}

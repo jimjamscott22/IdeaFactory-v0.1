@@ -275,11 +275,54 @@ describe('LM Studio client', () => {
     });
   });
 
-  it('ignores the Gemini model the UI asks for', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(completion('ok'));
-    const client = createLlmClient(lmEnv, fetchMock)!;
+  it('ignores Gemini model IDs and blank/auto values and falls back to configured model', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => completion('ok'));
+    const client = createLlmClient(lmEnv, fetchMock as unknown as typeof fetch)!;
     await client.generate({ messages: [{ role: 'user', content: 'hi' }] }, 'gemini-helium');
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe('qwen-test');
+    await client.generate({ messages: [{ role: 'user', content: 'hi' }] }, 'gemini-3.5-flash-lite');
+    await client.generate({ messages: [{ role: 'user', content: 'hi' }] }, 'gemini-4-hydrogen');
+    await client.generate({ messages: [{ role: 'user', content: 'hi' }] }, '');
+    await client.generate({ messages: [{ role: 'user', content: 'hi' }] }, 'auto');
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(JSON.parse(init?.body as string).model).toBe('qwen-test');
+    }
+  });
+
+  it('uses an explicit LM Studio model ID from the LM Studio picker instead of the default', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(completion('ok', 'llama-3.2-8b-instruct'));
+    const client = createLlmClient(lmEnv, fetchMock)!;
+    const result = await client.generate(
+      { messages: [{ role: 'user', content: 'hi' }] },
+      'llama-3.2-8b-instruct'
+    );
+    expect(chatBody(fetchMock).model).toBe('llama-3.2-8b-instruct');
+    expect(result.model).toBe('llama-3.2-8b-instruct');
+  });
+
+  it('lists chat/vision models from /api/v0/models, filters embeddings, and sorts loaded models first', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === 'http://localhost:1234/api/v0/models') {
+        return json(200, {
+          data: [
+            { id: 'text-embedding-nomic', type: 'embeddings', state: 'loaded' },
+            { id: 'zeta-7b', type: 'llm', state: 'not-loaded', quantization: 'Q4_K_M' },
+            { id: 'alpha-14b', type: 'llm', state: 'not-loaded' },
+            { id: 'qwen-vl-8b', type: 'vlm', state: 'loaded', quantization: 'Q8_0', max_context_length: 32768 },
+            { id: 'deepseek-r1-8b', type: 'llm', state: 'loaded', arch: 'llama' },
+          ],
+        });
+      }
+      return json(404, {});
+    });
+
+    const client = createLlmClient({ LLM_PROVIDER: 'lmstudio' }, fetchMock as unknown as typeof fetch)!;
+    const models = await client.listModels!();
+    expect(models).toEqual([
+      { id: 'deepseek-r1-8b', state: 'loaded', type: 'llm', arch: 'llama', quantization: undefined, maxContextLength: undefined },
+      { id: 'qwen-vl-8b', state: 'loaded', type: 'vlm', arch: undefined, quantization: 'Q8_0', maxContextLength: 32768 },
+      { id: 'alpha-14b', state: 'not-loaded', type: 'llm', arch: undefined, quantization: undefined, maxContextLength: undefined },
+      { id: 'zeta-7b', state: 'not-loaded', type: 'llm', arch: undefined, quantization: 'Q4_K_M', maxContextLength: undefined },
+    ]);
   });
 
   it('discovers the loaded model when LMSTUDIO_MODEL is blank', async () => {
@@ -309,6 +352,7 @@ describe('LM Studio client', () => {
     const client = createLlmClient({ LLM_PROVIDER: 'lmstudio' }, fetchMock as unknown as typeof fetch)!;
     await client.generate({ messages: [{ role: 'user', content: 'hi' }] });
     expect(chatBody(fetchMock).model).toBe('llama-3');
+    await expect(client.listModels!()).resolves.toEqual([{ id: 'llama-3' }]);
   });
 
   it('explains how to fix an unreachable server', async () => {
@@ -346,21 +390,40 @@ describe('LM Studio client', () => {
     await expect(client.generate({ messages: [{ role: 'user', content: 'hi' }] })).rejects.toThrow('empty response');
   });
 
-  it('reports status for a reachable and an unreachable server', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(json(200, { data: [{ id: 'qwen-test' }] }));
-    const ok = createLlmClient(lmEnv, fetchMock)!;
-    await expect(ok.status()).resolves.toMatchObject({ provider: 'lmstudio', label: 'LM Studio · qwen-test', reachable: true });
+  it('reports status with available models for a reachable server and empty models when unreachable', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes('/api/v0/')) {
+        return json(200, {
+          data: [
+            { id: 'qwen-test', type: 'llm', state: 'loaded' },
+            { id: 'llama-backup', type: 'llm', state: 'not-loaded' },
+          ],
+        });
+      }
+      return json(200, { data: [{ id: 'qwen-test' }] });
+    });
+    const ok = createLlmClient(lmEnv, fetchMock as unknown as typeof fetch)!;
+    await expect(ok.status()).resolves.toMatchObject({
+      provider: 'lmstudio',
+      label: 'LM Studio · qwen-test',
+      model: 'qwen-test',
+      reachable: true,
+      models: [
+        expect.objectContaining({ id: 'qwen-test', state: 'loaded' }),
+        expect.objectContaining({ id: 'llama-backup', state: 'not-loaded' }),
+      ],
+    });
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/models'))).toBe(true);
 
     const down = createLlmClient({ LLM_PROVIDER: 'lmstudio' }, vi.fn().mockRejectedValue(new TypeError('fetch failed')))!;
-    await expect(down.status()).resolves.toMatchObject({ provider: 'lmstudio', reachable: false });
+    await expect(down.status()).resolves.toMatchObject({ provider: 'lmstudio', reachable: false, models: [] });
   });
 
   it('pings LM Studio for status even when LMSTUDIO_MODEL is preset', async () => {
     const fetchMock = vi.fn().mockRejectedValue(new TypeError('fetch failed'));
     const client = createLlmClient(lmEnv, fetchMock)!;
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await expect(client.status()).resolves.toMatchObject({ reachable: false });
+    await expect(client.status()).resolves.toMatchObject({ reachable: false, models: [] });
     expect(fetchMock).toHaveBeenCalled();
   });
 
@@ -372,6 +435,7 @@ describe('LM Studio client', () => {
       provider: 'lmstudio',
       label: 'LM Studio · not ready',
       reachable: false,
+      models: [],
     });
   });
 });

@@ -6,10 +6,11 @@ import {
   DEFAULT_GEMINI_MODEL,
   GEMINI_MODEL_IDS,
   type GeminiModelId,
+  type LmStudioModelInfo,
   isValidGeminiModel,
 } from './models.ts';
 
-export { DEFAULT_GEMINI_MODEL, GEMINI_MODEL_IDS, type GeminiModelId };
+export { DEFAULT_GEMINI_MODEL, GEMINI_MODEL_IDS, type GeminiModelId, type LmStudioModelInfo };
 
 export type LlmProvider = 'gemini' | 'lmstudio';
 
@@ -37,12 +38,14 @@ export interface LlmStatus {
   label: string;
   model?: string;
   reachable?: boolean;
+  models?: LmStudioModelInfo[];
 }
 
 export interface LlmClient {
   provider: LlmProvider;
   generate(request: LlmRequest, requestedModel?: string): Promise<LlmResult>;
   status(): Promise<LlmStatus>;
+  listModels?(): Promise<LmStudioModelInfo[]>;
 }
 
 type Env = Record<string, string | undefined>;
@@ -236,6 +239,25 @@ export function createGeminiClient(apiKey: string, interactionsOverride?: Gemini
   };
 }
 
+function sanitizeRequestedLmStudioModel(requestedModel?: string): string | null {
+  if (typeof requestedModel !== 'string') return null;
+  const trimmed = requestedModel.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'auto') return null;
+  // Ignore Gemini model IDs so a Gemini picker value is never forwarded to LM Studio.
+  if (isValidGeminiModel(trimmed)) return null;
+  if (trimmed.length > 256 || /[\r\n\0]/.test(trimmed)) return null;
+  return trimmed;
+}
+
+function sortLmStudioModels(models: LmStudioModelInfo[]): LmStudioModelInfo[] {
+  return [...models].sort((a, b) => {
+    const aLoaded = a.state === 'loaded' ? 0 : 1;
+    const bLoaded = b.state === 'loaded' ? 0 : 1;
+    if (aLoaded !== bLoaded) return aLoaded - bLoaded;
+    return a.id.localeCompare(b.id);
+  });
+}
+
 function createLmStudioClient(env: Env, fetchImpl: FetchLike): LlmClient {
   const baseUrl = (env.LMSTUDIO_BASE_URL?.trim() || DEFAULT_LMSTUDIO_BASE_URL).replace(/\/+$/, '');
   const configuredModel = env.LMSTUDIO_MODEL?.trim() || '';
@@ -254,18 +276,45 @@ function createLmStudioClient(env: Env, fetchImpl: FetchLike): LlmClient {
     return response.json();
   };
 
-  // Prefer a model that is actually loaded (LM Studio's /api/v0 REST API), then fall back to
-  // the first chat model the OpenAI-compatible /models route lists.
-  const discoverModel = async (): Promise<string> => {
+  // Query LM Studio's rich /api/v0/models endpoint first (includes loaded state, type, quantization),
+  // then fall back to the OpenAI-compatible /v1/models endpoint.
+  const listModels = async (): Promise<LmStudioModelInfo[]> => {
     try {
-      const loaded = await getJson(`${new URL(baseUrl).origin}/api/v0/models`);
-      const match = (loaded?.data ?? []).find(
-        (m: any) => m?.state === 'loaded' && (m.type === 'llm' || m.type === 'vlm')
-      );
-      if (match?.id) return match.id;
+      const v0 = await getJson(`${new URL(baseUrl).origin}/api/v0/models`);
+      if (Array.isArray(v0?.data)) {
+        const byId = new Map<string, LmStudioModelInfo>();
+        for (const raw of v0.data) {
+          const id = typeof raw?.id === 'string' ? raw.id.trim() : '';
+          if (!id) continue;
+          if (raw?.type && raw.type !== 'llm' && raw.type !== 'vlm') continue;
+          if (!raw?.type && /embed/i.test(id)) continue;
+
+          const next: LmStudioModelInfo = {
+            id,
+            state: raw?.state === 'loaded' ? 'loaded' : 'not-loaded',
+            type: raw?.type === 'vlm' ? 'vlm' : 'llm',
+            arch: typeof raw?.arch === 'string' && raw.arch.trim() ? raw.arch.trim() : undefined,
+            quantization:
+              typeof raw?.quantization === 'string' && raw.quantization.trim()
+                ? raw.quantization.trim()
+                : undefined,
+            maxContextLength:
+              typeof raw?.max_context_length === 'number' && Number.isFinite(raw.max_context_length)
+                ? raw.max_context_length
+                : undefined,
+          };
+
+          const existing = byId.get(id);
+          if (!existing || (existing.state !== 'loaded' && next.state === 'loaded')) {
+            byId.set(id, next);
+          }
+        }
+        return sortLmStudioModels(Array.from(byId.values()));
+      }
     } catch {
-      // The beta endpoint may be missing or disabled; try the standard one.
+      // The /api/v0 endpoint may be unavailable; fall back to /v1/models.
     }
+
     let listed: any;
     try {
       listed = await getJson(`${baseUrl}/models`);
@@ -273,25 +322,33 @@ function createLmStudioClient(env: Env, fetchImpl: FetchLike): LlmClient {
       if (error instanceof TypeError) throw unreachable();
       throw error;
     }
-    const match = (listed?.data ?? []).find((m: any) => m?.id && !/embed/i.test(m.id));
-    if (!match) throw new Error('No chat model is available in LM Studio. Load one, or set LMSTUDIO_MODEL.');
-    return match.id;
+
+    const byId = new Map<string, LmStudioModelInfo>();
+    for (const raw of Array.isArray(listed?.data) ? listed.data : []) {
+      const id = typeof raw?.id === 'string' ? raw.id.trim() : '';
+      if (!id || /embed/i.test(id)) continue;
+      if (!byId.has(id)) {
+        byId.set(id, { id });
+      }
+    }
+    return sortLmStudioModels(Array.from(byId.values()));
   };
 
-  const resolveModel = async () => configuredModel || discoverModel();
+  // Prefer a model that is actually loaded, then fall back to the first listed chat model.
+  const discoverModel = async (): Promise<string> => {
+    const models = await listModels();
+    const loaded = models.find((m) => m.state === 'loaded');
+    const chosen = loaded ?? models[0];
+    if (!chosen) {
+      throw new Error('No chat model is available in LM Studio. Load one, or set LMSTUDIO_MODEL.');
+    }
+    return chosen.id;
+  };
 
-  const checkConfiguredModel = async (modelId: string): Promise<void> => {
-    let listed: any;
-    try {
-      listed = await getJson(`${baseUrl}/models`);
-    } catch (error) {
-      if (error instanceof TypeError) throw unreachable();
-      throw error;
-    }
-    const available = Array.isArray(listed?.data) && listed.data.some((m: any) => m?.id === modelId);
-    if (!available) {
-      throw new Error(`Configured LMSTUDIO_MODEL "${modelId}" is not available in LM Studio.`);
-    }
+  const resolveModel = async (requestedModel?: string): Promise<string> => {
+    const explicit = sanitizeRequestedLmStudioModel(requestedModel);
+    if (explicit) return explicit;
+    return configuredModel || discoverModel();
   };
 
   const errorMessage = async (response: Response): Promise<string> => {
@@ -308,8 +365,9 @@ function createLmStudioClient(env: Env, fetchImpl: FetchLike): LlmClient {
 
   return {
     provider: 'lmstudio',
-    async generate(request) {
-      const model = await resolveModel();
+    listModels,
+    async generate(request, requestedModel) {
+      const model = await resolveModel(requestedModel);
       const body = {
         model,
         messages: [
@@ -354,18 +412,27 @@ function createLmStudioClient(env: Env, fetchImpl: FetchLike): LlmClient {
     },
     async status() {
       try {
+        const models = await listModels();
         let model: string;
         if (configuredModel) {
-          await checkConfiguredModel(configuredModel);
+          const available = models.some((m) => m.id === configuredModel);
+          if (!available) {
+            throw new Error(`Configured LMSTUDIO_MODEL "${configuredModel}" is not available in LM Studio.`);
+          }
           model = configuredModel;
         } else {
-          model = await discoverModel();
+          const loaded = models.find((m) => m.state === 'loaded');
+          const chosen = loaded ?? models[0];
+          if (!chosen) {
+            throw new Error('No chat model is available in LM Studio. Load one, or set LMSTUDIO_MODEL.');
+          }
+          model = chosen.id;
         }
-        return { provider: 'lmstudio', label: `LM Studio · ${model}`, model, reachable: true };
+        return { provider: 'lmstudio', label: `LM Studio · ${model}`, model, reachable: true, models };
       } catch (error) {
         // Details stay in the server log; the unauthenticated status route only reports readiness.
         console.warn('LM Studio status check failed:', error instanceof Error ? error.message : error);
-        return { provider: 'lmstudio', label: 'LM Studio · not ready', reachable: false };
+        return { provider: 'lmstudio', label: 'LM Studio · not ready', reachable: false, models: [] };
       }
     },
   };

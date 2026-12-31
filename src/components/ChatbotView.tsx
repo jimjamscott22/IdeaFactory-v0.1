@@ -18,7 +18,9 @@ import {
   Layers,
 } from 'lucide-react';
 import { ChatMessage, ChatRole, IdeaItem } from '../types/idea';
-import { CHAT_MODEL_OPTIONS, DEFAULT_GEMINI_DISPLAY_NAME, DEFAULT_GEMINI_MODEL } from '../lib/models';
+import { CHAT_MODEL_OPTIONS, type ActiveLlmProvider } from '../lib/models';
+import { ModelPicker } from './ModelPicker';
+import type { LmStudioPickerState } from './LmStudioModelPicker';
 
 interface ChatbotViewProps {
   currentIdeaContext: IdeaItem | null;
@@ -29,6 +31,9 @@ interface ChatbotViewProps {
   setSelectedRole: (role: ChatRole) => void;
   selectedModel: string;
   setSelectedModel: (model: string) => void;
+  llmProvider: ActiveLlmProvider;
+  providerLabel: string;
+  lmStudio: LmStudioPickerState;
   isLoading: boolean;
   onSendMessage: (text: string) => void;
   onResetChat: () => void;
@@ -44,6 +49,9 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
   setSelectedRole,
   selectedModel,
   setSelectedModel,
+  llmProvider,
+  providerLabel,
+  lmStudio,
   isLoading,
   onSendMessage,
   onResetChat,
@@ -121,7 +129,7 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
           <div className="flex items-center gap-2 text-xs font-mono text-purple-400 mb-1.5 uppercase tracking-wider">
             <span>Co-Builder Workspace</span>
             <span>·</span>
-            <span>{DEFAULT_GEMINI_DISPLAY_NAME} Assistant</span>
+            <span>{providerLabel} Assistant</span>
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-100 flex items-center gap-2.5">
             <span>AI Co-Builder Chat</span>
@@ -132,20 +140,15 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
         </div>
 
         {/* Model Picker */}
-        <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 p-1.5 rounded-xl text-xs">
-          <span className="text-slate-400 text-[11px] font-mono pl-1">Model:</span>
-          <select
-            value={selectedModel}
-            onChange={(e) => setSelectedModel(e.target.value)}
-            className="bg-slate-950 text-slate-200 border border-slate-800 rounded-lg px-2.5 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-purple-400"
-          >
-            {CHAT_MODEL_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <ModelPicker
+          provider={llmProvider}
+          geminiModel={selectedModel}
+          onChangeGeminiModel={setSelectedModel}
+          geminiOptions={CHAT_MODEL_OPTIONS}
+          lmStudio={lmStudio}
+          accent="purple"
+          boxed
+        />
       </div>
 
       {/* Role Switcher Toolbar */}
@@ -261,7 +264,12 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
                         ? 'You'
                         : isError
                           ? 'Model request failed'
-                          : `Co-Builder (${msg.modelUsed || selectedModel})`}
+                          : `Co-Builder (${
+                              msg.modelUsed ||
+                              (llmProvider === 'lmstudio'
+                                ? lmStudio.selectedModel || lmStudio.defaultModel || 'LM Studio'
+                                : selectedModel)
+                            })`}
                     </span>
                     <span>{msg.timestamp}</span>
                   </div>

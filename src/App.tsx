@@ -18,6 +18,8 @@ import { ChatMessage, ChatRole, IdeaItem, IdeaSketch } from './types/idea';
 import { SEED_IDEAS } from './data/seedIdeas';
 import {
   expandToSpec,
+  fetchLlmStatus,
+  fetchLmStudioModels,
   generateProjectSpec,
   GenerateSpecPayload,
   refineProjectSpec,
@@ -25,10 +27,26 @@ import {
   sendArchitectChat,
 } from './lib/ideasApi';
 import { DEFAULT_EXPAND_MODEL } from './lib/sketches';
-import { DEFAULT_GEMINI_DISPLAY_NAME, DEFAULT_GEMINI_MODEL } from './lib/models';
+import {
+  DEFAULT_GEMINI_DISPLAY_NAME,
+  DEFAULT_GEMINI_MODEL,
+  LMSTUDIO_AUTO_MODEL,
+  type LlmStatusResponse,
+} from './lib/models';
+import type { LmStudioPickerState } from './components/LmStudioModelPicker';
 import { useRequestTracker } from './lib/useRequestTracker';
 import { User } from 'firebase/auth';
 import { initAuth, googleSignIn, logout } from './lib/auth';
+
+const LMSTUDIO_MODEL_STORAGE_KEY = 'ideafactory.lmstudio.model';
+
+function readStoredLmStudioModel(): string {
+  try {
+    return window.localStorage.getItem(LMSTUDIO_MODEL_STORAGE_KEY) || LMSTUDIO_AUTO_MODEL;
+  } catch {
+    return LMSTUDIO_AUTO_MODEL;
+  }
+}
 
 const REFINER_MODE_TITLES: Record<RefinementMode, string> = {
   starter_code: 'Drafting Starter Code',
@@ -39,12 +57,15 @@ const REFINER_MODE_TITLES: Record<RefinementMode, string> = {
   custom_query: 'Running Custom Inquiry',
 };
 
-function createInitialChatMessages(model = DEFAULT_GEMINI_MODEL): ChatMessage[] {
+function createInitialChatMessages(
+  model: string = DEFAULT_GEMINI_MODEL,
+  providerDisplay: string = DEFAULT_GEMINI_DISPLAY_NAME
+): ChatMessage[] {
   return [
     {
       id: 'init-1',
       role: 'model',
-      content: `Hello! I am your IdeaFactory Co-Builder assistant, powered by ${DEFAULT_GEMINI_DISPLAY_NAME}.\n\nI can help you:\n- Scope realistic MVPs for dev tools, web apps, AI workflows, everyday utilities, or indie games\n- Design clean APIs, CLI ergonomics, data models, and intuitive UI flows\n- Draft starter scaffolds, tests, and work through tricky edge cases\n- Prepare clear demos, READMEs, and portfolio talking points\n\nWhat are we building today?`,
+      content: `Hello! I am your IdeaFactory Co-Builder assistant, powered by ${providerDisplay}.\n\nI can help you:\n- Scope realistic MVPs for dev tools, web apps, AI workflows, everyday utilities, or indie games\n- Design clean APIs, CLI ergonomics, data models, and intuitive UI flows\n- Draft starter scaffolds, tests, and work through tricky edge cases\n- Prepare clear demos, READMEs, and portfolio talking points\n\nWhat are we building today?`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       modelUsed: model,
     },
@@ -74,6 +95,7 @@ export default function App() {
   // Refiner tab state lives here so in-flight refinements & outputs survive tab switches.
   const [refinerMode, setRefinerMode] = useState<RefinementMode>('starter_code');
   const [refinerCustomQuestion, setRefinerCustomQuestion] = useState('');
+  const [refinerModel, setRefinerModel] = useState<string>(DEFAULT_GEMINI_MODEL);
   const [refinementResult, setRefinementResult] = useState('');
   const [refinementError, setRefinementError] = useState('');
 
@@ -88,7 +110,14 @@ export default function App() {
     chatMessagesRef.current = chatMessages;
   }, [chatMessages]);
 
-  const [llmLabel, setLlmLabel] = useState<string>(DEFAULT_GEMINI_DISPLAY_NAME);
+  // Active server LLM provider status & dedicated LM Studio model switcher state.
+  const [llmStatus, setLlmStatus] = useState<LlmStatusResponse>({
+    provider: 'gemini',
+    label: DEFAULT_GEMINI_DISPLAY_NAME,
+    model: DEFAULT_GEMINI_MODEL,
+  });
+  const [lmStudioModel, setLmStudioModel] = useState<string>(() => readStoredLmStudioModel());
+  const [isRefreshingLmStudioModels, setIsRefreshingLmStudioModels] = useState(false);
 
   // Unified tab-scoped model request tracker (powers the bottom-right turn status dock).
   const tracker = useRequestTracker();
@@ -157,13 +186,97 @@ export default function App() {
 
   // Which provider answers (Gemini, LM Studio, or demo) is decided by the server's env.
   useEffect(() => {
-    fetch('/api/llm-status')
-      .then((res) => res.json())
+    let active = true;
+    fetchLlmStatus()
       .then((status) => {
-        if (typeof status.label === 'string') setLlmLabel(status.label);
+        if (!active) return;
+        setLlmStatus(status);
+        if (status.provider === 'lmstudio') {
+          const initialLmModel = readStoredLmStudioModel() || status.model || 'LM Studio';
+          setChatMessages((prev) =>
+            prev.length === 1 && prev[0].id === 'init-1'
+              ? createInitialChatMessages(initialLmModel, 'LM Studio')
+              : prev
+          );
+        }
       })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const handleSelectLmStudioModel = (nextModel: string) => {
+    const cleaned = nextModel.trim();
+    setLmStudioModel(cleaned);
+    try {
+      if (cleaned) {
+        window.localStorage.setItem(LMSTUDIO_MODEL_STORAGE_KEY, cleaned);
+      } else {
+        window.localStorage.removeItem(LMSTUDIO_MODEL_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage failures in restricted browsing contexts.
+    }
+  };
+
+  const handleRefreshLmStudioModels = async () => {
+    if (isRefreshingLmStudioModels) return;
+    setIsRefreshingLmStudioModels(true);
+    try {
+      const data = await fetchLmStudioModels();
+      setLlmStatus((prev) => ({
+        ...prev,
+        provider: data.provider,
+        reachable: data.reachable,
+        model: data.defaultModel,
+        models: data.models,
+        label:
+          data.provider === 'lmstudio'
+            ? data.reachable && data.defaultModel
+              ? `LM Studio · ${data.defaultModel}`
+              : 'LM Studio · not ready'
+            : prev.label,
+      }));
+    } catch {
+      // Keep previous status if refresh call itself fails.
+    } finally {
+      setIsRefreshingLmStudioModels(false);
+    }
+  };
+
+  const isLmStudio = llmStatus.provider === 'lmstudio';
+  const lmStudioPickerState: LmStudioPickerState = {
+    selectedModel: lmStudioModel,
+    onSelectModel: handleSelectLmStudioModel,
+    models: llmStatus.models ?? [],
+    defaultModel: llmStatus.model,
+    reachable: Boolean(llmStatus.reachable),
+    isRefreshing: isRefreshingLmStudioModels,
+    onRefresh: handleRefreshLmStudioModels,
+  };
+
+  const providerDisplayLabel = isLmStudio
+    ? 'LM Studio'
+    : llmStatus.provider === 'demo'
+      ? 'Demo Mode'
+      : DEFAULT_GEMINI_DISPLAY_NAME;
+
+  const activeLmStudioDisplayModel = lmStudioModel || llmStatus.model || 'LM Studio (auto)';
+
+  const llmLabel = isLmStudio
+    ? lmStudioModel
+      ? `LM Studio · ${lmStudioModel}`
+      : llmStatus.reachable && llmStatus.model
+        ? `LM Studio · ${llmStatus.model}`
+        : llmStatus.label
+    : llmStatus.label;
+
+  const resolveRequestModel = (geminiModel: string) =>
+    isLmStudio ? lmStudioModel : geminiModel;
+
+  const resolveTrackedModelLabel = (geminiModel: string) =>
+    isLmStudio ? activeLmStudioDisplayModel : geminiModel;
 
   const upsertIdea = (idea: IdeaItem, draftId?: string) => {
     setIdeas((prev) => [
@@ -243,21 +356,23 @@ export default function App() {
   const handleGenerateIdeas = (effectiveCount: number) => {
     const snapshotOptions = { ...ideasOptions, count: effectiveCount };
     const avoidTitles = sketchBatch.sketches.map((sketch) => sketch.title);
+    const requestModel = resolveRequestModel(snapshotOptions.model);
+    const trackedModel = resolveTrackedModelLabel(snapshotOptions.model);
     setIdeasError('');
 
     void tracker.runTracked({
       tab: 'ideas',
       kind: 'generate-ideas',
       title: `Generating ${effectiveCount} ${effectiveCount === 1 ? 'idea' : 'ideas'}`,
-      model: snapshotOptions.model,
+      model: trackedModel,
       run: (signal) => {
-        const { model, ...params } = snapshotOptions;
+        const { model: _ignoredGeminiModel, ...params } = snapshotOptions;
         return requestIdeas(
           {
             ...params,
             count: effectiveCount,
             avoidTitles,
-            model,
+            model: requestModel,
           },
           signal
         );
@@ -280,13 +395,15 @@ export default function App() {
 
   const handleExpandSketch = async (sketch: IdeaSketch, model: string) => {
     const draftId = sketchBatch.savedDraftIds[sketch.id];
+    const requestModel = resolveRequestModel(model);
+    const trackedModel = resolveTrackedModelLabel(model);
     await tracker.runTracked({
       tab: 'ideas',
       kind: 'expand-sketch',
       title: `Expanding "${sketch.title}"`,
-      model,
+      model: trackedModel,
       replacePendingSameKind: false,
-      run: (signal) => expandToSpec(sketch, model, signal),
+      run: (signal) => expandToSpec(sketch, requestModel, signal),
       getSuccessSummary: (idea) => `Spec ready: ${idea.title}`,
       getSuccessAction: (idea) =>
         activeTabRef.current === 'ideas'
@@ -305,11 +422,13 @@ export default function App() {
   };
 
   const handleExpandDraft = async (draft: IdeaItem) => {
+    const requestModel = resolveRequestModel(DEFAULT_EXPAND_MODEL);
+    const trackedModel = resolveTrackedModelLabel(DEFAULT_EXPAND_MODEL);
     const result = await tracker.runTracked({
       tab: 'repository',
       kind: 'expand-draft',
       title: `Expanding "${draft.title}"`,
-      model: DEFAULT_EXPAND_MODEL,
+      model: trackedModel,
       replacePendingSameKind: false,
       run: (signal) =>
         expandToSpec(
@@ -321,7 +440,7 @@ export default function App() {
             complexity: draft.complexity,
             goal: draft.goal,
           },
-          DEFAULT_EXPAND_MODEL,
+          requestModel,
           signal
         ),
       getSuccessSummary: (idea) => `Spec ready: ${idea.title}`,
@@ -347,14 +466,16 @@ export default function App() {
   };
 
   const handleGenerateSpec = (payload: GenerateSpecPayload) => {
+    const requestModel = resolveRequestModel(payload.model);
+    const trackedModel = resolveTrackedModelLabel(payload.model);
     setGeneratorError('');
 
     void tracker.runTracked({
       tab: 'generator',
       kind: 'generate-spec',
       title: `Generating ${payload.language} spec`,
-      model: payload.model,
-      run: (signal) => generateProjectSpec(payload, signal),
+      model: trackedModel,
+      run: (signal) => generateProjectSpec({ ...payload, model: requestModel }, signal),
       getSuccessSummary: ({ idea }) => `Spec ready: ${idea.title}`,
       onSuccess: ({ idea }) => {
         setGeneratorError('');
@@ -369,6 +490,8 @@ export default function App() {
   const handleRunRefine = (mode: RefinementMode, customQ = refinerCustomQuestion) => {
     if (!currentIdea) return;
     const targetIdea = currentIdea;
+    const requestModel = resolveRequestModel(refinerModel);
+    const trackedModel = resolveTrackedModelLabel(refinerModel);
     setRefinerMode(mode);
     setRefinementError('');
     setRefinementResult('');
@@ -378,14 +501,14 @@ export default function App() {
       kind: 'refine-spec',
       hintDetail: mode,
       title: REFINER_MODE_TITLES[mode],
-      model: DEFAULT_GEMINI_MODEL,
+      model: trackedModel,
       run: (signal) =>
         refineProjectSpec(
           {
             idea: targetIdea,
             refinementType: mode,
             customQuestion: customQ,
-            model: DEFAULT_GEMINI_MODEL,
+            model: requestModel,
           },
           signal
         ),
@@ -402,6 +525,8 @@ export default function App() {
 
   const runChatHistory = (historyForModel: ChatMessage[], roleSnapshot: ChatRole, modelSnapshot: string) => {
     const contextSnapshot = chatIdeaContext;
+    const requestModel = resolveRequestModel(modelSnapshot);
+    const trackedModel = resolveTrackedModelLabel(modelSnapshot);
     const apiMessages = historyForModel
       .filter((m) => !m.isError)
       .map((m) => ({ role: m.role, content: m.content }));
@@ -411,7 +536,7 @@ export default function App() {
       kind: 'chat-reply',
       hintDetail: roleSnapshot,
       title: 'Co-Builder reply',
-      model: modelSnapshot,
+      model: trackedModel,
       onRetry: () => handleRetryLastChat(),
       run: (signal) =>
         sendArchitectChat(
@@ -419,7 +544,7 @@ export default function App() {
             messages: apiMessages,
             role: roleSnapshot,
             currentIdeaContext: contextSnapshot,
-            model: modelSnapshot,
+            model: requestModel,
           },
           signal
         ),
@@ -430,7 +555,7 @@ export default function App() {
           role: 'model',
           content: reply,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          modelUsed: model || modelSnapshot,
+          modelUsed: model || trackedModel,
         };
         setChatMessages((prev) => [...prev, modelMsg]);
       },
@@ -485,7 +610,7 @@ export default function App() {
         content:
           'Conversation reset. I am ready to brainstorm features, design clean APIs or workflows, and draft starter code with you.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        modelUsed: chatModel,
+        modelUsed: resolveTrackedModelLabel(chatModel),
       },
     ]);
   };
@@ -520,6 +645,8 @@ export default function App() {
         }}
         hasActiveIdea={!!currentIdea}
         llmLabel={llmLabel}
+        llmProvider={llmStatus.provider}
+        lmStudio={lmStudioPickerState}
         user={googleUser}
         token={googleToken}
         onConnectDrive={handleConnectDrive}
@@ -540,6 +667,8 @@ export default function App() {
             onCancelGenerateIdeas={() => tracker.cancelTabRequests('ideas', 'generate-ideas')}
             onSaveDraft={handleSaveDraft}
             onExpandSketch={handleExpandSketch}
+            llmProvider={llmStatus.provider}
+            lmStudio={lmStudioPickerState}
           />
         )}
 
@@ -553,6 +682,9 @@ export default function App() {
             onOpenInChat={handleOpenInChat}
             onToggleBookmark={handleToggleBookmark}
             isBookmarked={!!currentIdea?.isBookmarked}
+            llmProvider={llmStatus.provider}
+            providerLabel={providerDisplayLabel}
+            lmStudio={lmStudioPickerState}
             user={googleUser}
             token={googleToken}
             onAuthChange={handleAuthChange}
@@ -573,6 +705,11 @@ export default function App() {
             setActiveMode={setRefinerMode}
             customQuestion={refinerCustomQuestion}
             setCustomQuestion={setRefinerCustomQuestion}
+            selectedModel={refinerModel}
+            setSelectedModel={setRefinerModel}
+            llmProvider={llmStatus.provider}
+            providerLabel={providerDisplayLabel}
+            lmStudio={lmStudioPickerState}
             isRefining={tracker.isTabPending('refiner', 'refine-spec')}
             refinementResult={refinementResult}
             refinementError={refinementError}
@@ -647,6 +784,9 @@ export default function App() {
             setSelectedRole={setChatRole}
             selectedModel={chatModel}
             setSelectedModel={setChatModel}
+            llmProvider={llmStatus.provider}
+            providerLabel={providerDisplayLabel}
+            lmStudio={lmStudioPickerState}
             isLoading={tracker.isTabPending('chat', 'chat-reply')}
             onSendMessage={handleSendChatMessage}
             onResetChat={handleResetChat}

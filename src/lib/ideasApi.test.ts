@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   expandToSpec,
+  fetchLlmStatus,
+  fetchLmStudioModels,
   importCatalog,
   requestIdeas,
   saveDraft,
@@ -222,6 +224,36 @@ describe('importCatalog', () => {
     await expect(
       importCatalog({ mode: 'merge', ideas: [] })
     ).rejects.toThrow('No ideas provided for import.');
+  });
+});
+
+describe('LM Studio status and model discovery API helpers', () => {
+  it('fetches LLM status including LM Studio models', async () => {
+    const statusPayload = {
+      provider: 'lmstudio',
+      label: 'LM Studio · qwen2.5-coder-14b',
+      model: 'qwen2.5-coder-14b',
+      reachable: true,
+      models: [{ id: 'qwen2.5-coder-14b', state: 'loaded', type: 'llm' }],
+    };
+    const fn = mockFetch(json(200, statusPayload));
+    await expect(fetchLlmStatus()).resolves.toEqual(statusPayload);
+    expect(fn.mock.calls[0][0]).toBe('/api/llm-status');
+  });
+
+  it('fetches refreshable LM Studio model list from /api/lmstudio/models', async () => {
+    const modelsPayload = {
+      provider: 'lmstudio',
+      reachable: true,
+      defaultModel: 'qwen2.5-coder-14b',
+      models: [
+        { id: 'qwen2.5-coder-14b', state: 'loaded', type: 'llm', quantization: 'Q4_K_M' },
+        { id: 'llama-3.2-8b', state: 'not-loaded', type: 'llm' },
+      ],
+    };
+    const fn = mockFetch(json(200, modelsPayload));
+    await expect(fetchLmStudioModels()).resolves.toEqual(modelsPayload);
+    expect(fn.mock.calls[0][0]).toBe('/api/lmstudio/models');
   });
 });
 
