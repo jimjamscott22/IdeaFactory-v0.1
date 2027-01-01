@@ -299,6 +299,102 @@ describe('LM Studio client', () => {
     expect(result.model).toBe('llama-3.2-8b-instruct');
   });
 
+  it('lists models from native LM Studio /api/v1/models with loaded_instances and quantization objects', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === 'http://localhost:1234/api/v1/models') {
+        return json(200, {
+          models: [
+            {
+              type: 'embedding',
+              key: 'text-embedding-nomic',
+              loaded_instances: [{ id: 'text-embedding-nomic' }],
+            },
+            {
+              type: 'llm',
+              key: 'meta/llama-3.2-8b',
+              architecture: 'llama',
+              quantization: { name: 'Q4_K_M', bits_per_weight: 4.8 },
+              loaded_instances: [],
+            },
+            {
+              type: 'llm',
+              key: 'qwen/qwen3.5-9b',
+              architecture: 'qwen3',
+              quantization: { name: 'Q4_K_M', bits_per_weight: 4.8 },
+              loaded_instances: [{ id: 'qwen/qwen3.5-9b', config: { context_length: 16384 } }],
+            },
+          ],
+        });
+      }
+      return json(404, {});
+    });
+
+    const client = createLlmClient({ LLM_PROVIDER: 'lmstudio' }, fetchMock as unknown as typeof fetch)!;
+    const status = await client.status();
+    expect(status).toEqual({
+      provider: 'lmstudio',
+      label: 'LM Studio · qwen/qwen3.5-9b',
+      model: 'qwen/qwen3.5-9b',
+      reachable: true,
+      models: [
+        {
+          id: 'qwen/qwen3.5-9b',
+          state: 'loaded',
+          type: 'llm',
+          arch: 'qwen3',
+          quantization: 'Q4_K_M',
+          maxContextLength: 16384,
+        },
+        {
+          id: 'meta/llama-3.2-8b',
+          state: 'not-loaded',
+          type: 'llm',
+          arch: 'llama',
+          quantization: 'Q4_K_M',
+          maxContextLength: undefined,
+        },
+      ],
+    });
+  });
+
+  it('falls back to 127.0.0.1 when localhost fails with a network error and appends /v1 to bare hosts', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.startsWith('http://localhost:')) {
+        throw new TypeError('fetch failed');
+      }
+      if (url === 'http://127.0.0.1:1234/api/v1/models') {
+        return json(200, {
+          models: [
+            {
+              type: 'llm',
+              key: 'qwen/qwen3.5-9b',
+              loaded_instances: [{ id: 'qwen/qwen3.5-9b' }],
+            },
+          ],
+        });
+      }
+      if (url === 'http://127.0.0.1:1234/v1/chat/completions') {
+        return completion('hello from ipv4', 'qwen/qwen3.5-9b');
+      }
+      return json(404, {});
+    });
+
+    const client = createLlmClient(
+      { LLM_PROVIDER: 'lmstudio', LMSTUDIO_BASE_URL: 'http://localhost:1234' },
+      fetchMock as unknown as typeof fetch
+    )!;
+
+    await expect(client.status()).resolves.toMatchObject({
+      provider: 'lmstudio',
+      model: 'qwen/qwen3.5-9b',
+      reachable: true,
+    });
+    await expect(client.generate({ messages: [{ role: 'user', content: 'hi' }] })).resolves.toEqual({
+      text: 'hello from ipv4',
+      model: 'qwen/qwen3.5-9b',
+    });
+  });
+
   it('lists chat/vision models from /api/v0/models, filters embeddings, and sorts loaded models first', async () => {
     const fetchMock = vi.fn(async (url: string) => {
       if (url === 'http://localhost:1234/api/v0/models') {

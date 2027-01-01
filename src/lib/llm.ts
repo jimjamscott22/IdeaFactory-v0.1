@@ -258,8 +258,105 @@ function sortLmStudioModels(models: LmStudioModelInfo[]): LmStudioModelInfo[] {
   });
 }
 
+function normalizeLmStudioBaseUrl(raw?: string): string {
+  const trimmed = (raw?.trim() || DEFAULT_LMSTUDIO_BASE_URL).replace(/\/+$/, '');
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.pathname === '/' || parsed.pathname === '') {
+      return `${trimmed}/v1`;
+    }
+  } catch {
+    // Keep invalid URL as-is so redactUrl reports it clearly.
+  }
+  return trimmed;
+}
+
+function toIpv4LoopbackUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname.toLowerCase() !== 'localhost') return null;
+    parsed.hostname = '127.0.0.1';
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function parseV1LmStudioModels(payload: any): LmStudioModelInfo[] | null {
+  if (!Array.isArray(payload?.models)) return null;
+  const byId = new Map<string, LmStudioModelInfo>();
+
+  for (const raw of payload.models) {
+    const key =
+      typeof raw?.key === 'string' && raw.key.trim()
+        ? raw.key.trim()
+        : typeof raw?.id === 'string'
+          ? raw.id.trim()
+          : '';
+    if (!key) continue;
+
+    const rawType = typeof raw?.type === 'string' ? raw.type.toLowerCase() : '';
+    if (rawType && rawType !== 'llm' && rawType !== 'vlm') continue;
+    if (!rawType && /embed/i.test(key)) continue;
+
+    const arch =
+      typeof raw?.architecture === 'string' && raw.architecture.trim()
+        ? raw.architecture.trim()
+        : typeof raw?.arch === 'string' && raw.arch.trim()
+          ? raw.arch.trim()
+          : undefined;
+
+    const quantRaw =
+      typeof raw?.quantization === 'string'
+        ? raw.quantization
+        : typeof raw?.quantization?.name === 'string'
+          ? raw.quantization.name
+          : '';
+    const quantization = quantRaw.trim() || undefined;
+
+    const baseMaxCtx =
+      typeof raw?.max_context_length === 'number' && Number.isFinite(raw.max_context_length)
+        ? raw.max_context_length
+        : undefined;
+
+    const loadedInstances = Array.isArray(raw?.loaded_instances) ? raw.loaded_instances : [];
+    const modelType: 'llm' | 'vlm' = rawType === 'vlm' ? 'vlm' : 'llm';
+
+    if (loadedInstances.length > 0) {
+      for (const inst of loadedInstances) {
+        const instId = typeof inst?.id === 'string' && inst.id.trim() ? inst.id.trim() : key;
+        const instCtx =
+          typeof inst?.config?.context_length === 'number' && Number.isFinite(inst.config.context_length)
+            ? inst.config.context_length
+            : typeof inst?.context_length === 'number' && Number.isFinite(inst.context_length)
+              ? inst.context_length
+              : baseMaxCtx;
+        byId.set(instId, {
+          id: instId,
+          state: 'loaded',
+          type: modelType,
+          arch,
+          quantization,
+          maxContextLength: instCtx,
+        });
+      }
+    } else if (!byId.has(key)) {
+      byId.set(key, {
+        id: key,
+        state: 'not-loaded',
+        type: modelType,
+        arch,
+        quantization,
+        maxContextLength: baseMaxCtx,
+      });
+    }
+  }
+
+  return sortLmStudioModels(Array.from(byId.values()));
+}
+
 function createLmStudioClient(env: Env, fetchImpl: FetchLike): LlmClient {
-  const baseUrl = (env.LMSTUDIO_BASE_URL?.trim() || DEFAULT_LMSTUDIO_BASE_URL).replace(/\/+$/, '');
+  const baseUrl = normalizeLmStudioBaseUrl(env.LMSTUDIO_BASE_URL);
   const configuredModel = env.LMSTUDIO_MODEL?.trim() || '';
   const timeoutMs = Number(env.LMSTUDIO_TIMEOUT_MS) > 0 ? Number(env.LMSTUDIO_TIMEOUT_MS) : DEFAULT_LMSTUDIO_TIMEOUT_MS;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -270,49 +367,82 @@ function createLmStudioClient(env: Env, fetchImpl: FetchLike): LlmClient {
       `Could not reach LM Studio at ${redactUrl(baseUrl)}. Start the local server in LM Studio (Developer tab) or set LMSTUDIO_BASE_URL.`
     );
 
+  // On Windows, `localhost` can resolve to IPv6 `::1` while LM Studio listens on IPv4 `0.0.0.0`.
+  // Automatically fall back to `127.0.0.1` if `localhost` fails with a network TypeError.
+  const fetchLmStudio = async (url: string, init: RequestInit): Promise<Response> => {
+    try {
+      return await fetchImpl(url, init);
+    } catch (error) {
+      if (error instanceof TypeError) {
+        const ipv4Url = toIpv4LoopbackUrl(url);
+        if (ipv4Url) {
+          return await fetchImpl(ipv4Url, init);
+        }
+      }
+      throw error;
+    }
+  };
+
   const getJson = async (url: string): Promise<any> => {
-    const response = await fetchImpl(url, { headers, signal: AbortSignal.timeout(10_000) });
+    const response = await fetchLmStudio(url, { headers, signal: AbortSignal.timeout(10_000) });
     if (!response.ok) throw new Error(`LM Studio returned ${response.status} for ${redactUrl(url)}`);
     return response.json();
   };
 
-  // Query LM Studio's rich /api/v0/models endpoint first (includes loaded state, type, quantization),
+  // Query LM Studio's native /api/v1/models first (LM Studio 0.4+), then /api/v0/models,
   // then fall back to the OpenAI-compatible /v1/models endpoint.
   const listModels = async (): Promise<LmStudioModelInfo[]> => {
+    let origin: string | null = null;
     try {
-      const v0 = await getJson(`${new URL(baseUrl).origin}/api/v0/models`);
-      if (Array.isArray(v0?.data)) {
-        const byId = new Map<string, LmStudioModelInfo>();
-        for (const raw of v0.data) {
-          const id = typeof raw?.id === 'string' ? raw.id.trim() : '';
-          if (!id) continue;
-          if (raw?.type && raw.type !== 'llm' && raw.type !== 'vlm') continue;
-          if (!raw?.type && /embed/i.test(id)) continue;
-
-          const next: LmStudioModelInfo = {
-            id,
-            state: raw?.state === 'loaded' ? 'loaded' : 'not-loaded',
-            type: raw?.type === 'vlm' ? 'vlm' : 'llm',
-            arch: typeof raw?.arch === 'string' && raw.arch.trim() ? raw.arch.trim() : undefined,
-            quantization:
-              typeof raw?.quantization === 'string' && raw.quantization.trim()
-                ? raw.quantization.trim()
-                : undefined,
-            maxContextLength:
-              typeof raw?.max_context_length === 'number' && Number.isFinite(raw.max_context_length)
-                ? raw.max_context_length
-                : undefined,
-          };
-
-          const existing = byId.get(id);
-          if (!existing || (existing.state !== 'loaded' && next.state === 'loaded')) {
-            byId.set(id, next);
-          }
-        }
-        return sortLmStudioModels(Array.from(byId.values()));
-      }
+      origin = new URL(baseUrl).origin;
     } catch {
-      // The /api/v0 endpoint may be unavailable; fall back to /v1/models.
+      origin = null;
+    }
+
+    if (origin) {
+      try {
+        const v1 = await getJson(`${origin}/api/v1/models`);
+        const parsedV1 = parseV1LmStudioModels(v1);
+        if (parsedV1) return parsedV1;
+      } catch {
+        // Older LM Studio versions may not expose /api/v1/models; try /api/v0/models next.
+      }
+
+      try {
+        const v0 = await getJson(`${origin}/api/v0/models`);
+        if (Array.isArray(v0?.data)) {
+          const byId = new Map<string, LmStudioModelInfo>();
+          for (const raw of v0.data) {
+            const id = typeof raw?.id === 'string' ? raw.id.trim() : '';
+            if (!id) continue;
+            if (raw?.type && raw.type !== 'llm' && raw.type !== 'vlm') continue;
+            if (!raw?.type && /embed/i.test(id)) continue;
+
+            const next: LmStudioModelInfo = {
+              id,
+              state: raw?.state === 'loaded' ? 'loaded' : 'not-loaded',
+              type: raw?.type === 'vlm' ? 'vlm' : 'llm',
+              arch: typeof raw?.arch === 'string' && raw.arch.trim() ? raw.arch.trim() : undefined,
+              quantization:
+                typeof raw?.quantization === 'string' && raw.quantization.trim()
+                  ? raw.quantization.trim()
+                  : undefined,
+              maxContextLength:
+                typeof raw?.max_context_length === 'number' && Number.isFinite(raw.max_context_length)
+                  ? raw.max_context_length
+                  : undefined,
+            };
+
+            const existing = byId.get(id);
+            if (!existing || (existing.state !== 'loaded' && next.state === 'loaded')) {
+              byId.set(id, next);
+            }
+          }
+          return sortLmStudioModels(Array.from(byId.values()));
+        }
+      } catch {
+        // The /api/v0 endpoint may be unavailable; fall back to /v1/models.
+      }
     }
 
     let listed: any;
@@ -388,7 +518,7 @@ function createLmStudioClient(env: Env, fetchImpl: FetchLike): LlmClient {
 
       let response: Response;
       try {
-        response = await fetchImpl(`${baseUrl}/chat/completions`, {
+        response = await fetchLmStudio(`${baseUrl}/chat/completions`, {
           method: 'POST',
           headers,
           body: JSON.stringify(body),
